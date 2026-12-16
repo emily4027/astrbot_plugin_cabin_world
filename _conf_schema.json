@@ -1,0 +1,190 @@
+{
+  "enabled": {
+    "description": "啟用小屋世界",
+    "type": "bool",
+    "default": true
+  },
+  "character_name": {
+    "description": "角色名（小屋主人）",
+    "type": "string",
+    "default": "小屋主人",
+    "hint": "顯示在 /參觀 的提示文字裡，例如「剛參觀過○○的小屋」。"
+  },
+  "life_source_mode": {
+    "description": "生活來源",
+    "type": "string",
+    "default": "builtin",
+    "options": [
+      "builtin",
+      "llm",
+      "plugin"
+    ],
+    "hint": "builtin＝內建作息表加隨機活動（不花錢）；llm＝每天請下面選的模型排一次全天行程（一天一次呼叫，會花費）；plugin＝由其他插件提供 life-source 服務。拿不到來源時一律退回 builtin。"
+  },
+  "life_provider": {
+    "description": "排行程用的模型（llm 模式）",
+    "type": "string",
+    "default": "",
+    "_special": "select_provider",
+    "hint": "只有 life_source_mode=llm 才用到。"
+  },
+  "life_source_plugin": {
+    "description": "生活來源插件（plugin 模式）",
+    "type": "string",
+    "default": "",
+    "hint": "填對方的「作者/插件名」，例如 emily4027/astrbot_plugin_dafeiyu_life。對方要提供 life-source 服務；沒有服務時退回它舊的同步公開方法。"
+  },
+  "builtin_wake": {
+    "description": "內建作息：起床時間（HH:MM）",
+    "type": "string",
+    "default": "07:30"
+  },
+  "builtin_sleep": {
+    "description": "內建作息：睡覺時間（HH:MM）",
+    "type": "string",
+    "default": "23:30"
+  },
+  "builtin_activities": {
+    "description": "內建作息：白天輪流做的活動",
+    "type": "list",
+    "default": [
+      "idle",
+      "read_comic",
+      "practice_song",
+      "diary",
+      "watch_fish",
+      "play_game",
+      "walk",
+      "fish",
+      "water_plant",
+      "feed_fish",
+      "job_shop"
+    ],
+    "hint": "填活動代碼：idle、nap、meal、fish、feed_fish、water_plant、shower、soak、read_comic、practice_song、diary、walk、swim、watch_fish、play_game、garden_water；打工用 job_shop、job_aquarium、job_fishing（一天最多排一班）。三餐與睡覺是固定的。"
+  },
+  "builtin_job_chance": {
+    "description": "內建作息：當天排打工的機率（％）",
+    "type": "int",
+    "default": 50
+  },
+  "announce_min_interval_min": {
+    "description": "公告冷卻（分鐘）",
+    "type": "int",
+    "default": 60,
+    "hint": "不用接話閘門時，兩則公告至少隔這麼久；用閘門就照閘門的額度。"
+  },
+  "announce_use_gate": {
+    "description": "公告經過接話閘門",
+    "type": "bool",
+    "default": false,
+    "hint": "有裝接話閘門插件（astrbot_plugin_wake_gate）請打開：之後一定經過閘門才發公告，閘門暫時找不到（例：重載中）就先排隊，不會繞過。關著時直接發，用上面的公告冷卻。"
+  },
+  "phase2_enabled": {
+    "description": "啟用水桶、前院花圃與家具擺設",
+    "type": "bool",
+    "default": true
+  },
+  "plan_hook_enabled": {
+    "description": "接入行程選項與採買",
+    "type": "bool",
+    "default": true
+  },
+  "chat_inject_enabled": {
+    "description": "聊天命中帳本關鍵字時加入摘要",
+    "type": "bool",
+    "default": true
+  },
+  "visit_enabled": {
+    "description": "啟用 /參觀",
+    "type": "bool",
+    "default": true
+  },
+  "public_enabled": {
+    "description": "提供公開房間資料並寫入公開 JSON",
+    "type": "bool",
+    "default": true
+  },
+  "announce_enabled": {
+    "description": "宣布家具與存錢進度（有裝接話閘門就先過閘門）",
+    "type": "bool",
+    "default": true
+  },
+  "economy": {
+    "description": "小屋經濟 JSON",
+    "hint": "金額、工作額度與門檻皆用非負整數。可只覆寫需要調整的欄位。",
+    "type": "string",
+    "default": "{\"opening\":20,\"free_sell_percent\":50,\"free_sell_cap\":8,\"tank_capacity\":3,\"bucket_days\":1,\"garden_dry_per_hour\":2,\"allowance\":5,\"daily_shifts\":1,\"weekly_shifts\":4,\"full_percent\":80,\"half_percent\":40,\"min_shift\":30,\"wage_jitter\":1,\"fishing_cap\":14,\"fallback_days\":3,\"prices\":{\"water\":0,\"oolong\":2,\"lemontea\":2,\"soda\":2,\"milk\":2,\"melonbar\":1,\"gummy\":2,\"fishcookie\":2,\"bread\":3,\"choco\":3,\"flower_seeds\":4,\"seed_cosmos\":3,\"seed_sunflower\":4,\"seed_hydrangea\":5,\"comic\":6,\"aquarium_plants\":8,\"star_stickers\":3,\"desk_lamp\":30,\"rug\":35,\"painting\":30,\"reading_chair\":45,\"display_shelf\":60,\"plant_stand\":40,\"star_lamp\":50,\"water_dispenser\":20},\"wages\":{\"job_aquarium\":9,\"job_shop\":10,\"job_fishing\":4},\"fish_prices\":{\"小鯽魚\":2,\"溪哥\":3,\"吳郭魚\":3,\"鯉魚\":5,\"大鯉魚\":10,\"舊鞋子\":0}}"
+  },
+  "announce_umo": {
+    "description": "主動宣布的群組 UMO",
+    "type": "string",
+    "hint": "要宣布買到家具、存夠錢的 Discord 群組，格式「機器人名:GroupMessage:頻道ID」（在該頻道打 /sid 可查）。留空就不主動宣布。",
+    "default": ""
+  },
+  "visit_cooldown_sec": {
+    "description": "同頻道參觀冷卻秒數",
+    "type": "int",
+    "default": 60
+  },
+  "chat_keywords": {
+    "description": "聊天提到這些詞才附小屋帳本",
+    "type": "list",
+    "default": [
+      "存款",
+      "存錢",
+      "零用",
+      "花錢",
+      "買東西",
+      "薪水",
+      "多少錢",
+      "有錢",
+      "沒錢",
+      "賺錢",
+      "想買",
+      "要買",
+      "買了",
+      "買什麼",
+      "買到",
+      "家具",
+      "房間",
+      "小屋",
+      "佈置",
+      "布置",
+      "擺設",
+      "存到",
+      "打工",
+      "上班",
+      "花圃",
+      "種花",
+      "種子",
+      "魚缸",
+      "養魚",
+      "賣魚",
+      "水桶",
+      "帳本",
+      "飲水機"
+    ],
+    "hint": "空＝內建清單；用兩字以上的詞，單字太寬"
+  },
+  "room_basics": {
+    "description": "帳本摘要裡房間固定家具那句",
+    "type": "string",
+    "default": "房間有床、書桌、魚缸和窗。"
+  },
+  "announce_bought": {
+    "description": "買到家具的群組公告（{name}＝家具名）",
+    "type": "string",
+    "default": "我買到{name}了，已經擺進小屋裡！"
+  },
+  "announce_saved": {
+    "description": "存夠錢的群組公告（{name}＝家具名）",
+    "type": "string",
+    "default": "我存夠買{name}的錢了！"
+  },
+  "font_path": {
+    "description": "房間圖文字字型檔路徑",
+    "type": "string",
+    "default": "",
+    "hint": "空＝自動找（Windows 微軟正黑體、Linux Noto Sans CJK）；都找不到用預設字型（中文會變方塊）"
+  }
+}

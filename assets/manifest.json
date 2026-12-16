@@ -1,0 +1,800 @@
+{
+ "size": [
+  960,
+  640
+ ],
+ "background": "room_bg.png",
+ "layers": [
+  {
+   "id": "xj-ocean-rug",
+   "file": "xj-ocean-rug.png",
+   "x": 279,
+   "y": 419,
+   "w": 191,
+   "h": 102,
+   "depth": 1,
+   "slot": "floor"
+  },
+  {
+   "id": "xj-window",
+   "file": "xj-window.png",
+   "x": 590,
+   "y": 28,
+   "w": 82,
+   "h": 60,
+   "depth": 86
+  },
+  {
+   "id": "xj-bookshelf",
+   "file": "xj-bookshelf.png",
+   "x": 464,
+   "y": 48,
+   "w": 87,
+   "h": 78,
+   "depth": 120
+  },
+  {
+   "id": "xj-lamp-floor",
+   "file": "xj-lamp-floor.png",
+   "x": 197,
+   "y": 77,
+   "w": 23,
+   "h": 45,
+   "depth": 120,
+   "slot": "desk",
+   "glow": true
+  },
+  {
+   "id": "xj-rabbit",
+   "file": "xj-rabbit.png",
+   "x": 492,
+   "y": 28,
+   "w": 19,
+   "h": 24,
+   "depth": 121
+  },
+  {
+   "id": "xj-plant-shelf",
+   "file": "xj-plant-shelf.png",
+   "x": 464,
+   "y": 26,
+   "w": 23,
+   "h": 28,
+   "depth": 121
+  },
+  {
+   "id": "xj-lamp-shelf",
+   "file": "xj-lamp-shelf.png",
+   "x": 522,
+   "y": 29,
+   "w": 25,
+   "h": 26,
+   "depth": 121
+  },
+  {
+   "id": "xj-easel",
+   "file": "xj-easel.png",
+   "x": 744,
+   "y": 70,
+   "w": 52,
+   "h": 84,
+   "depth": 152,
+   "slot": "wall"
+  },
+  {
+   "id": "xj-desk-chair",
+   "file": "xj-desk-chair.png",
+   "x": 607,
+   "y": 141,
+   "w": 32,
+   "h": 43,
+   "depth": 171
+  },
+  {
+   "id": "xj-easel-seat",
+   "file": "xj-easel-seat.png",
+   "x": 744,
+   "y": 158,
+   "w": 33,
+   "h": 32,
+   "depth": 178,
+   "slot": "wall"
+  },
+  {
+   "id": "xj-bed",
+   "file": "xj-bed.png",
+   "x": 109,
+   "y": 78,
+   "w": 76,
+   "h": 110,
+   "depth": 182
+  },
+  {
+   "id": "quilt",
+   "file": "quilt.png",
+   "x": 114,
+   "y": 135,
+   "w": 66,
+   "h": 48,
+   "depth": 183
+  },
+  {
+   "id": "xj-writing_desk",
+   "file": "xj-writing_desk.png",
+   "x": 580,
+   "y": 160,
+   "w": 88,
+   "h": 58,
+   "depth": 204
+  },
+  {
+   "id": "xj-desk-book",
+   "file": "xj-desk-book.png",
+   "x": 607,
+   "y": 158,
+   "w": 40,
+   "h": 24,
+   "depth": 205
+  },
+  {
+   "id": "xj-plant-desk",
+   "file": "xj-plant-desk.png",
+   "x": 579,
+   "y": 142,
+   "w": 21,
+   "h": 28,
+   "depth": 205
+  },
+  {
+   "id": "xj-plant-east",
+   "file": "xj-plant-east.png",
+   "x": 322,
+   "y": 175,
+   "w": 36,
+   "h": 45,
+   "depth": 218,
+   "slot": "bedside"
+  },
+  {
+   "id": "xj-main-light",
+   "file": "xj-main-light.png",
+   "x": 532,
+   "y": 270,
+   "w": 23,
+   "h": 29,
+   "depth": 299,
+   "slot": "ceiling",
+   "glow": true
+  },
+  {
+   "id": "xj-water-dispenser",
+   "file": "xj-water-dispenser.png",
+   "x": 482,
+   "y": 277,
+   "w": 28,
+   "h": 52,
+   "depth": 329,
+   "slot": "kitchen"
+  },
+  {
+   "id": "xj-album-cabinet",
+   "file": "xj-album-cabinet.png",
+   "x": 379,
+   "y": 289,
+   "w": 96,
+   "h": 65,
+   "depth": 348,
+   "slot": "corner"
+  },
+  {
+   "id": "xj-album",
+   "file": "xj-album.png",
+   "x": 401,
+   "y": 279,
+   "w": 50,
+   "h": 32,
+   "depth": 350,
+   "slot": "corner"
+  },
+  {
+   "id": "xj-tank",
+   "file": "xj-tank.png",
+   "x": 722,
+   "y": 282,
+   "w": 100,
+   "h": 89,
+   "depth": 366
+  },
+  {
+   "id": "xj-album-seat",
+   "file": "xj-album-seat.png",
+   "x": 398,
+   "y": 357,
+   "w": 30,
+   "h": 22,
+   "depth": 368,
+   "slot": "corner"
+  },
+  {
+   "id": "xj-computer-chair",
+   "file": "xj-computer-chair.png",
+   "x": 137,
+   "y": 344,
+   "w": 110,
+   "h": 88,
+   "depth": 401
+  },
+  {
+   "id": "xj-accessory_table",
+   "file": "xj-accessory_table.png",
+   "x": 614,
+   "y": 376,
+   "w": 58,
+   "h": 48,
+   "depth": 406
+  },
+  {
+   "id": "xj-desk",
+   "file": "xj-desk.png",
+   "x": 110,
+   "y": 335,
+   "w": 61,
+   "h": 111,
+   "depth": 427
+  },
+  {
+   "id": "xj-sofa",
+   "file": "xj-sofa.png",
+   "x": 733,
+   "y": 387,
+   "w": 102,
+   "h": 81,
+   "depth": 458,
+   "slot": "window"
+  }
+ ],
+ "poses": {
+  "stand_front": {
+   "file": "pose_stand_front.png",
+   "anchor": [
+    41,
+    75
+   ]
+  },
+  "stand_left": {
+   "file": "pose_stand_left.png",
+   "anchor": [
+    41,
+    75
+   ]
+  },
+  "stand_right": {
+   "file": "pose_stand_right.png",
+   "anchor": [
+    41,
+    75
+   ]
+  },
+  "stand_back": {
+   "file": "pose_stand_back.png",
+   "anchor": [
+    41,
+    75
+   ]
+  },
+  "sit_front": {
+   "file": "pose_sit_front.png",
+   "anchor": [
+    41,
+    75
+   ]
+  },
+  "sit_left": {
+   "file": "pose_sit_left.png",
+   "anchor": [
+    41,
+    75
+   ]
+  },
+  "sit_right": {
+   "file": "pose_sit_right.png",
+   "anchor": [
+    41,
+    75
+   ]
+  },
+  "sit_back": {
+   "file": "pose_sit_back.png",
+   "anchor": [
+    41,
+    75
+   ]
+  }
+ },
+ "resident_sleep": {
+  "file": "resident_sleep.png",
+  "x": 112,
+  "y": 86,
+  "depth": 182.5,
+  "quilt_y": 123
+ },
+ "spots": {
+  "default": {
+   "pose": "stand_front",
+   "x": 375,
+   "y": 470,
+   "alts": [
+    [
+     375,
+     470
+    ],
+    [
+     470,
+     400
+    ],
+    [
+     300,
+     530
+    ]
+   ]
+  },
+  "idle": {
+   "pose": "stand_front",
+   "x": 375,
+   "y": 470,
+   "alts": [
+    [
+     375,
+     470
+    ],
+    [
+     470,
+     400
+    ],
+    [
+     300,
+     530
+    ]
+   ]
+  },
+  "browse": {
+   "pose": "pose_typing.png",
+   "x": 137,
+   "y": 344,
+   "w": 110,
+   "h": 88,
+   "depth": 401,
+   "hide": [
+    "xj-computer-chair"
+   ]
+  },
+  "play_game": {
+   "pose": "pose_typing.png",
+   "x": 137,
+   "y": 344,
+   "w": 110,
+   "h": 88,
+   "depth": 401,
+   "hide": [
+    "xj-computer-chair"
+   ]
+  },
+  "watch_fish": {
+   "pose": "stand_right",
+   "x": 700,
+   "y": 392
+  },
+  "feed_fish": {
+   "pose": "stand_right",
+   "x": 700,
+   "y": 392
+  },
+  "diary": {
+   "pose": "sit_front",
+   "x": 623,
+   "y": 182,
+   "depth": 180
+  },
+  "practice_song": {
+   "pose": "stand_front",
+   "x": 700,
+   "y": 215
+  },
+  "browse_book": {
+   "pose": "stand_back",
+   "x": 507,
+   "y": 158
+  },
+  "read_comic": {
+   "pose": "sit_front",
+   "x": 784,
+   "y": 448,
+   "depth": 459,
+   "slot": "window"
+  },
+  "chair_read": {
+   "pose": "sit_front",
+   "x": 784,
+   "y": 448,
+   "depth": 459,
+   "slot": "window"
+  },
+  "arrange_shelf": {
+   "pose": "sit_back",
+   "x": 413,
+   "y": 378,
+   "depth": 369,
+   "slot": "corner"
+  },
+  "tend_plants": {
+   "pose": "stand_left",
+   "x": 377,
+   "y": 222,
+   "slot": "bedside",
+   "xy": [
+    [
+     377,
+     222
+    ],
+    [
+     155,
+     527
+    ],
+    [
+     668,
+     150,
+     "stand_right"
+    ]
+   ]
+  },
+  "lamp_read": {
+   "pose": "sit_front",
+   "x": 240,
+   "y": 150,
+   "slot": "desk",
+   "xy": [
+    [
+     240,
+     150
+    ],
+    [
+     495,
+     238
+    ],
+    [
+     560,
+     395
+    ]
+   ]
+  },
+  "stargaze_lamp": {
+   "pose": "stand_back",
+   "x": 543,
+   "y": 335,
+   "slot": "ceiling",
+   "xy": [
+    [
+     578,
+     338
+    ],
+    [
+     253,
+     338
+    ],
+    [
+     653,
+     338
+    ]
+   ]
+  },
+  "garden_water": {
+   "pose": "stand_right",
+   "x": 282,
+   "y": 628,
+   "prop": "watering_can"
+  },
+  "meal": {
+   "pose": "stand_back",
+   "x": 643,
+   "y": 455
+  },
+  "drink": {
+   "pose": "stand_back",
+   "x": 643,
+   "y": 455
+  },
+  "snack": {
+   "pose": "stand_back",
+   "x": 643,
+   "y": 455
+  }
+ },
+ "slot_positions": {
+  "desk": [
+   [
+    0,
+    0
+   ],
+   [
+    250,
+    113
+   ],
+   [
+    380,
+    270
+   ]
+  ],
+  "floor": [
+   [
+    0,
+    0
+   ],
+   [
+    190,
+    20
+   ],
+   [
+    -130,
+    20
+   ]
+  ],
+  "wall": [
+   [
+    0,
+    0
+   ],
+   [
+    -250,
+    260
+   ],
+   [
+    -200,
+    330
+   ]
+  ],
+  "window": [
+   [
+    0,
+    0
+   ],
+   [
+    -560,
+    70
+   ],
+   [
+    -320,
+    80
+   ]
+  ],
+  "corner": [
+   [
+    0,
+    0
+   ],
+   [
+    -100,
+    40
+   ],
+   [
+    -70,
+    160
+   ]
+  ],
+  "bedside": [
+   [
+    0,
+    0
+   ],
+   [
+    -222,
+    305
+   ],
+   [
+    368,
+    -75
+   ]
+  ],
+  "ceiling": [
+   [
+    0,
+    0
+   ],
+   [
+    -290,
+    0
+   ],
+   [
+    110,
+    0
+   ]
+  ],
+  "kitchen": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    0
+   ]
+  ]
+ },
+ "garden": {
+  "bed": {
+   "file": "garden_bed.png",
+   "w": 101,
+   "h": 46
+  },
+  "plots": [
+   {
+    "x": 300,
+    "y": 588
+   },
+   {
+    "x": 450,
+    "y": 588
+   }
+  ],
+  "depth": 600,
+  "flowers": {
+   "波斯菊": [
+    {
+     "file": "flower_cosmos_0.png",
+     "w": 15,
+     "h": 6
+    },
+    {
+     "file": "flower_cosmos_1.png",
+     "w": 16,
+     "h": 12
+    },
+    {
+     "file": "flower_cosmos_2.png",
+     "w": 20,
+     "h": 26
+    },
+    {
+     "file": "flower_cosmos_3.png",
+     "w": 31,
+     "h": 41
+    }
+   ],
+   "向日葵": [
+    {
+     "file": "flower_sunflower_0.png",
+     "w": 15,
+     "h": 6
+    },
+    {
+     "file": "flower_sunflower_1.png",
+     "w": 16,
+     "h": 11
+    },
+    {
+     "file": "flower_sunflower_2.png",
+     "w": 24,
+     "h": 26
+    },
+    {
+     "file": "flower_sunflower_3.png",
+     "w": 25,
+     "h": 41
+    }
+   ],
+   "繡球花": [
+    {
+     "file": "flower_hydrangea_0.png",
+     "w": 15,
+     "h": 6
+    },
+    {
+     "file": "flower_hydrangea_1.png",
+     "w": 16,
+     "h": 11
+    },
+    {
+     "file": "flower_hydrangea_2.png",
+     "w": 26,
+     "h": 22
+    },
+    {
+     "file": "flower_hydrangea_3.png",
+     "w": 38,
+     "h": 33
+    }
+   ]
+  },
+  "withered": {
+   "file": "flower_withered.png",
+   "w": 20,
+   "h": 24
+  },
+  "watering_can": {
+   "file": "watering_can.png",
+   "w": 26,
+   "h": 17
+  }
+ },
+ "tank": {
+  "fish": {
+   "小鯽魚": {
+    "file": "fish_crucian.png",
+    "w": 16,
+    "h": 8
+   },
+   "溪哥": {
+    "file": "fish_minnow.png",
+    "w": 16,
+    "h": 6
+   },
+   "吳郭魚": {
+    "file": "fish_tilapia.png",
+    "w": 19,
+    "h": 11
+   },
+   "鯉魚": {
+    "file": "fish_carp.png",
+    "w": 22,
+    "h": 10
+   },
+   "大鯉魚": {
+    "file": "fish_bigcarp.png",
+    "w": 29,
+    "h": 9
+   }
+  },
+  "spots": [
+   [
+    731,
+    304
+   ],
+   [
+    787,
+    302
+   ],
+   [
+    741,
+    322
+   ],
+   [
+    783,
+    320
+   ]
+  ],
+  "depth": 367,
+  "pet": {
+   "file": "pet_fish.png",
+   "w": 20,
+   "h": 10,
+   "x": 760,
+   "y": 310
+  }
+ },
+ "vase": {
+  "files": {
+   "波斯菊": {
+    "file": "vase_cosmos.png",
+    "w": 19,
+    "h": 27
+   },
+   "向日葵": {
+    "file": "vase_sunflower.png",
+    "w": 14,
+    "h": 28
+   },
+   "繡球花": {
+    "file": "vase_hydrangea.png",
+    "w": 18,
+    "h": 25
+   }
+  },
+  "x": 643,
+  "bottom": 392,
+  "depth": 407
+ },
+ "credit": "美術與靈感：Cabin World by VADS（CC BY 4.0）"
+}
