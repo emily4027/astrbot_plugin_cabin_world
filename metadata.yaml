@@ -1,7 +1,7 @@
 name: astrbot_plugin_cabin_world
 display_name: 小屋世界
 author: emily4027
-version: 0.5.0
+version: 0.5.1
 desc: 讓 AI 角色在像素小屋裡生活：領零用錢、打工、釣魚、種花、存錢買家具，用 /參觀 看小屋。裝這一個插件就能用，也能接自己的插件當「生活來源」。靈感與美術來自 VADS 的《小屋世界 Cabin World》（CC BY 4.0）。
 short_desc: 像素小屋、打工、買家具、釣魚、花圃
 repo: https://github.com/emily4027/astrbot_plugin_cabin_world

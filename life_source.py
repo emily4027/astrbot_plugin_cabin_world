@@ -13,7 +13,6 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from hashlib import sha256
 import json
-import logging
 import os
 from pathlib import Path
 import random
@@ -25,10 +24,7 @@ from .public import ACTIVITIES
 HOME = "xjhome"  # 小屋世界內部的「在家」地點代碼；來源給 home 一律換成這個
 TIME_RE = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
 SERVICE = "life-source"
-try:  # 正式環境寫進 AstrBot 日誌；離線測試沒有 astrbot 就用標準 logging
-    from astrbot.api import logger as log
-except ImportError:
-    log = logging.getLogger("cabin_world.life_source")
+from astrbot.api import logger as log  # 插件市場規定 logger 只能從 astrbot.api 匯入
 
 # 排行程時允許的活動代碼：基本活動＋打工＋睡覺（家具專屬活動要看有沒有那件家具，交給別的來源）
 BASE_USES = {"idle", "nap", "meal", "fish", "feed_fish", "water_plant", "shower", "soak", "read_comic",

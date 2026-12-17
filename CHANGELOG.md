@@ -1,5 +1,8 @@
 # 版本紀錄
 
+## 0.5.1（2026-12-17）
+- 配合插件市場審核：logger 一律從 `astrbot.api` 匯入，拿掉 Python 內建 logging 的回退寫法（`delivery.py`、`life_source.py`）。功能不變。
+
 ## 0.5.0（2026-12-17）早期公開版
 - **一裝就能用**：不再需要任何其他插件。新增 `contracts.py`（服務契約）、`life_source.py`（生活來源）、`events.py`（事件紀錄）、`delivery.py`（內嵌的主動發訊，原本借用共用副本）。
 - **生活來源三選一**（設定 `life_source_mode`）：`builtin`（預設，內建作息表加隨機活動，同一天結果固定、不花錢）、`llm`（每天第一次請 `life_provider` 排一次全天行程，嚴格驗證後存檔，失敗退回 builtin）、`plugin`（`life_source_plugin` 指定的插件提供 `life-source` 服務；過渡期備援讀它舊的同步 `life_now()`／`plan_today()`；都拿不到就留空、不退回 builtin，免得記假打工與假事件）。
