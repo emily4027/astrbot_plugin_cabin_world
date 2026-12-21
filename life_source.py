@@ -24,7 +24,7 @@ from .public import ACTIVITIES
 HOME = "xjhome"  # 小屋世界內部的「在家」地點代碼；來源給 home 一律換成這個
 TIME_RE = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
 SERVICE = "life-source"
-from astrbot.api import logger as log  # 插件市場規定 logger 只能從 astrbot.api 匯入
+from astrbot.api import logger as log  # 插件市場規定只能從 astrbot.api 匯入（離線測試由 tests/conftest.py 提供假模組）
 
 # 排行程時允許的活動代碼：基本活動＋打工＋睡覺（家具專屬活動要看有沒有那件家具，交給別的來源）
 BASE_USES = {"idle", "nap", "meal", "fish", "feed_fish", "water_plant", "shower", "soak", "read_comic",
@@ -32,7 +32,7 @@ BASE_USES = {"idle", "nap", "meal", "fish", "feed_fish", "water_plant", "shower"
 PLAN_USES = BASE_USES | set(JOBS) | {"sleep"}
 OUT_PLACE = {"walk": "park", "fish": "park", "swim": "pool"}  # 其餘一律在家
 DEFAULT_POOL = ["idle", "read_comic", "practice_song", "diary", "watch_fish", "play_game", "walk",
-                "fish", "water_plant", "feed_fish", "job_shop"]
+                "fish", "water_plant", "feed_fish", "job_shop", "job_arcade", "job_onsen"]
 MOODS = {"sleep": ["睡著"], "meal": ["滿足", "開心"], "idle": ["放空", "悠閒"], "nap": ["慵懶"],
          "fish": ["期待", "悠閒"], "walk": ["輕鬆", "開心"], "swim": ["清爽"], "shower": ["清爽"],
          "soak": ["放鬆"], "practice_song": ["投入", "開心"], "diary": ["平靜"], "read_comic": ["入迷", "開心"]}
@@ -250,6 +250,7 @@ class LifeSourceHub:
         self._llm_tried = float("-inf")
         self._warned = set()
         self._cache_plan = {}
+        self.finish = lambda plan: plan  # main 接上：替內建／llm 行程補上澆花、餵魚、串門子（autolife.add_chores）
         self.last_path = ""
 
     # -- 小工具
@@ -280,15 +281,15 @@ class LifeSourceHub:
         wake, sleep, pool, chance = self._settings()
         key = (day, wake, sleep, tuple(pool), chance)
         if self._cache_plan.get("key") != key:
-            self._cache_plan = dict(key=key, plan=builtin_plan(day, wake, sleep, pool, chance))
+            self._cache_plan = dict(key=key, plan=self.finish(builtin_plan(day, wake, sleep, pool, chance)))
         return self._cache_plan["plan"]
 
     def from_builtin(self, now, plan=None, path="builtin"):
         day = datetime.fromtimestamp(now).date().isoformat()
-        plan = plan or self.builtin_plan(day)
+        plan = self.finish(plan) if plan else self.builtin_plan(day)
         state = state_from_plan(plan, now)
-        # 給 world.tick 的行程：沒有 AI 做買賣決定，標 fallback 讓它照備援規則自動採買
-        return LifeResult(snapshot_from_source(state), dict(plan, source="fallback"), path,
+        # 給 world.tick 的行程：買賣決定由 main 每天醒來交給 autolife.decide，不走 world 的備援規則
+        return LifeResult(snapshot_from_source(state), dict(plan, source="auto"), path,
                           state["mood"], state["note"])
 
     def sync_snapshot(self, now):

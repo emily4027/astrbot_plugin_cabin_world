@@ -7,16 +7,18 @@ import time
 
 from astrbot.api import AstrBotConfig, logger
 from astrbot.api.event import AstrMessageEvent, MessageChain, filter
+from astrbot.api.message_components import Image
 from astrbot.api.provider import ProviderRequest
 from astrbot.api.star import Context, Star
 from astrbot.core.agent.message import TextPart
 from astrbot.core.utils.astrbot_path import get_astrbot_plugin_data_path
 
-from . import contracts, delivery, fishing as fishing_log, pets, public, render
+from . import autolife, contracts, delivery, fishing as fishing_log, pets, public, render, town as town_core, town_map, town_runtime
 from .events import EventLog
 from .economy import ITEMS, JOBS, load_economy
 from .life_source import LifeSourceHub
 from .ledger import Ledger, pack
+from .town_runtime import TownRuntime
 from .world import World
 
 
@@ -29,6 +31,7 @@ def warn(message, exc):
     logger.warning(f"[cabin_world] {message}（{type(exc).__name__}）")
 
 
+OUTSIDE_SEC = 3 * 86400  # 別的插件呼叫過 plan_extension／plan_picked 後，這段時間規則版不做買賣種花的決定
 ANNOUNCE = {"bought": "我買到{name}了，已經擺進小屋裡！", "saved": "我存夠買{name}的錢了！"}  # 設定 announce_bought／announce_saved 可改
 
 
@@ -52,9 +55,12 @@ class CabinWorldPlugin(Star):
         self._clock = time.time
         self._public_written = float("-inf")
         self._visits = {}
+        self._town_views = {}
         self.events = None
+        self.town = None  # 小鎮執行層：town_enabled 開著且載入成功才有
         self._life_cache = None  # (時間, 生活快照)：_tick 每輪更新，給同步的 public_room() 用
         self._fish_slot = None
+        self._pet_slot = self._ate_out = None
         self.hub = LifeSourceHub(self.config.get, self.directory, require=self._require, get_star=self._star,
                                  ask=self._ask_llm)
 
@@ -73,6 +79,16 @@ class CabinWorldPlugin(Star):
         self.world = World(Ledger(self.directory / "cabin_world.sqlite3", now, economy["opening"]), economy,
                            phase2_enabled=self.config.get("phase2_enabled", True))
         self.events = EventLog(self.directory, clock=self._clock)
+        self.town = None
+        if self.config.get("town_enabled", False) is True:
+            try:
+                cast = town_core.load_cast()
+                owner = str(self.config.get("character_name", "") or cast["fish_name"])  # 角色名走設定
+                cast["fish_name"], cast["places"]["xjhome"] = owner, f"{owner}的家"
+                self.town = TownRuntime(self.world.ledger, cast)
+            except Exception as exc:
+                warn("載入小鎮失敗，小鎮功能停用", exc)
+        self.hub.finish = self._finish_plan
         self.world.on_event = self._world_event
         self._provide_services()
         self._loop_task = asyncio.create_task(self._loop())
@@ -245,11 +261,18 @@ class CabinWorldPlugin(Star):
             return life if isinstance(life, dict) else {}
         return self.hub.sync_snapshot(now).life
 
-    def _room(self, now, life):
+    @staticmethod
+    def _asleep(life):
         asleep = life.get("asleep")  # 來源有給 asleep 就用；沒給才比對文字
-        if not isinstance(asleep, bool):
-            asleep = life.get("doing") == "睡覺"
-        room = public.public_room(self.world, now, life, asleep)
+        return asleep if isinstance(asleep, bool) else life.get("doing") == "睡覺"
+
+    def _room(self, now, life):
+        room = public.public_room(self.world, now, life, self._asleep(life))
+        if self.town is not None:
+            try:
+                room["town"] = self.town.public(now, *town_runtime.locate(life))
+            except Exception as exc:
+                warn("讀取小鎮公開資料失敗", exc)
         # t 只在內容變動時更新，免得近況頁每輪都因時間戳不同而推送
         content = pack({key: value for key, value in room.items() if key != "t"})
         if content != getattr(self, "_room_content", None):
@@ -284,7 +307,6 @@ class CabinWorldPlugin(Star):
         self._track_events(now, snapshot)
         if result.path in ("builtin", "llm"):  # 沒有外部插件幫忙擲漁獲：自己每 30 分鐘擲一次
             self._roll_fishing(now, snapshot.get("use"))
-        fish = self.fish_status(now) if hook and snapshot.get("use") == "job_aquarium" else None
         # 帳本已有釣魚紀錄（生活搬過家）就讀自己的，否則退回讀生活。
         own = self._fishing_call(lambda ledger, t: fishing_log.read_status(ledger, t)
                                  if fishing_log.available(ledger) else None, now)
@@ -294,10 +316,17 @@ class CabinWorldPlugin(Star):
             fishing = self._read(self.hub.legacy_star(), "fishing_status", {}, now)
         else:
             fishing = {}
-        audit_ok = self.world.tick(now, snapshot, plan, fish if isinstance(fish, dict) else {},
-                                   fishing.get("today") if isinstance(fishing, dict) else None, plan_hook=hook)
+        audit_ok = self.world.tick(now, snapshot, plan, fishing.get("today") if isinstance(fishing, dict) else None, plan_hook=hook)
         if audit_ok is False:
             logger.warning("[cabin_world] 每日帳本稽核未通過")
+        alone = result.path in ("builtin", "llm")
+        if alone and hook and snapshot:  # 零用錢、薪水入帳後再決定
+            self._live_alone(now, snapshot)
+        if self.town is not None:  # 小鎮壞了不能拖垮小屋
+            try:
+                self.town.tick(now, snapshot)
+            except Exception as exc:
+                warn("小鎮更新失敗", exc)
         if self._active("public_enabled") and now - self._public_written >= 300:
             try:
                 room = self._room(now, life)
@@ -306,7 +335,48 @@ class CabinWorldPlugin(Star):
                 self._public_written = now
             except Exception as exc:
                 warn("寫入公開房間檔失敗", exc)
-        await self._announce()
+        await self._announce(wait_awake=alone)
+
+    def _finish_plan(self, plan):
+        homes = [npc["home"] for npc in self.town.cast["npcs"]] if self.town is not None else []
+        return autolife.add_chores(plan, garden_on=bool(self.config.get("phase2_enabled", True)), homes=homes)
+
+    def _care_pets(self, now, use):
+        ledger = self.world.ledger
+        fish = pets.update_fish(ledger, now, pets.HUNGER_PER_HOUR)
+        if use == "feed_fish" and fish["satiety"] <= 70:  # 吃飽了就不再餵
+            pets.update_fish(ledger, now, pets.HUNGER_PER_HOUR, feed=True)
+        if not fish.get("name"):
+            pets.save_name(ledger, "fish", name=str(self.config.get("pet_fish_name") or pets.DEFAULT_NAME),
+                           named_by=pets.AUTO)
+        plant = pets.update_plant(ledger, now)
+        if use == "water_plant" and (plant["withered"] or plant["moisture"] <= 70):
+            pets.update_plant(ledger, now, water=True)
+
+    def _live_alone(self, now, life):
+        """沒接外部插件時替她過日子：照顧魚和窗邊花，每天醒著時做一次買賣、種花、養魚的決定。"""
+        try:
+            use, slot = life.get("use"), int(now // 1800)
+            if use in ("feed_fish", "water_plant") or slot != self._pet_slot:  # 平常半小時結算一次，不必每分鐘寫帳本
+                self._pet_slot = slot
+                self._care_pets(now, use)
+            day = datetime.fromtimestamp(now).date().isoformat()
+            if life.get("asleep") is not False:
+                return
+            if life.get("use") == "meal" and life.get("place") == "restaurant" and self._ate_out != day:
+                self._ate_out = day
+                autolife.eat_out(self.world, now)
+            with self.world.ledger.connect() as conn:
+                if self.world.ledger.get(conn, "auto_day") == day:
+                    return
+                if now - self.world.ledger.get(conn, "outside_picker", 0) < OUTSIDE_SEC:
+                    return  # 有別的插件在幫她決定，規則不搶
+            self.world.plan_extension(day, now)
+            self.world.plan_picked(day, autolife.decide(self.world, now), "ai", now)
+            with self.world.ledger.connect(write=True) as conn:
+                self.world.ledger.put(conn, "auto_day", day)
+        except Exception as exc:
+            warn("自動過日子失敗", exc)
 
     def _roll_fishing(self, now, use):
         slot = int(now // 1800)
@@ -314,11 +384,14 @@ class CabinWorldPlugin(Star):
             self._fish_slot = slot
             self.record_fishing(now, 30, False, 6 <= datetime.fromtimestamp(now).hour < 18)
 
-    async def _announce(self, now=None):
+    async def _announce(self, now=None, wait_awake=False):
         pending = self.world.take_announcements()
         if not pending or not self._active("announce_enabled"):
             return
         now = self._clock() if now is None else now
+        if wait_awake and self._life_cache and self._asleep(self._life_cache[1]):
+            self.world.requeue(pending)  # 睡著了，醒來再講
+            return
         umo = self.config.get("announce_umo", "")  # 沒設就不主動宣布
         if not isinstance(umo, str) or ":GroupMessage:" not in umo:
             return
@@ -337,6 +410,8 @@ class CabinWorldPlugin(Star):
             if now - (last if type(last) in (int, float) else 0) < interval * 60:
                 self.world.requeue(pending)
                 return
+        got = {row[1] for row in pending if wait_awake and row[0] == "bought"}
+        pending = [row for row in pending if row[0] == "bought" or row[1] not in got]  # 已經買到就不必再說「存夠了」
         keep, round_done = [], False
         for index, row in enumerate(pending):
             kind, code, queued = (list(row) + [None])[:3]
@@ -387,18 +462,41 @@ class CabinWorldPlugin(Star):
                 keep.append([kind, code, queued])
         self.world.requeue(keep)
 
+    def _note_outside(self):
+        with self.world.ledger.connect(write=True) as conn:
+            self.world.ledger.put(conn, "outside_picker", self._clock())
+
     def plan_extension(self, date: str, now: float) -> dict:
         if self._active("plan_hook_enabled"):
             try:
-                return self.world.plan_extension(date, now)
+                self._note_outside()
+                result = self.world.plan_extension(date, now)
             except Exception as exc:
                 warn("取排行程選項失敗", exc)
+            else:
+                if self.town is None:
+                    return result
+                digest = self._town_call(self.town.plan_digest, now) or ""
+                # 0.7.0：可以去鄰居家串門子（她到了主人一定在家招待）
+                visits = self._town_call(town_core.visit_choices, self.town.cast) or {}
+                visit_hint = ("想找鄰居玩可以排一次串門子（use 是 visit 的選項），白天 10:00～20:00、30～90 分鐘。"
+                              if visits else "")
+                return dict(result, choices={**result["choices"], **visits},
+                            prompt=result["prompt"] + visit_hint + digest)
         return {"choices": {}, "prompt": ""}
+
+    def _town_call(self, operation, *args):
+        try:
+            return operation(*args)
+        except Exception as exc:
+            warn("讀取小鎮資料失敗", exc)
+            return ""
 
     def plan_picked(self, date: str, raw: str, source: str) -> dict:
         reason = "disabled"
         if self._active("plan_hook_enabled"):
             try:
+                self._note_outside()
                 return self.world.plan_picked(date, raw, source, self._clock())
             except Exception as exc:
                 warn("套用排行程決定失敗", exc)
@@ -444,30 +542,96 @@ class CabinWorldPlugin(Star):
                     text=f"（系統資訊，不要說出來）[小屋帳本 {clock}：{summary}照這份講，不要自己編數字或家具。]"
                 ).mark_as_temp())
 
-    @filter.command("參觀")
-    async def visit(self, event: AstrMessageEvent):
-        if not self._active("visit_enabled"):
+    @filter.on_llm_request()
+    async def inject_town(self, event: AstrMessageEvent, req: ProviderRequest):
+        """鎮上見聞：獨立的 handler，不受帳本的 chat_inject_enabled 與關鍵字影響；寫法同帳本（暫時片段、不碰 system prompt）。"""
+        if self.town is None or not self._active():
             return
+        words = self.config.get("town_keywords")
+        words = [str(w) for w in words if str(w).strip()] if isinstance(words, list) else []
+        names = [npc["name"] for npc in self.town.cast["npcs"]]
+        if town_runtime.matches(event.get_message_str(), words, names):
+            context = self._town_call(self.town.chat_context, self._clock())
+            if context:
+                req.extra_user_content_parts.append(TextPart(
+                    text=f"（系統資訊，不要說出來）[鎮上見聞：\n{context}]"
+                ).mark_as_temp())
+
+    def _shown_life(self, now):
+        """看圖指令用的生活狀態：只讀每分鐘更新留下的，不呼叫模型。還不知道她在做什麼就回 None：
+        資料超過 5 分鐘，或 llm／plugin 模式剛重載、每分鐘更新還沒跑。"""
+        life, cached = self._cached_life(now), self._life_cache
+        if type(life.get("t")) in (int, float) and not 0 <= now - life["t"] <= 300:
+            return None
+        if not (cached and 0 <= now - cached[0] <= 180):
+            mode = str(self.config.get("life_source_mode", "builtin") or "builtin")
+            if mode == "llm" or (mode == "plugin" and not life):
+                return None
+        return life
+
+    async def _picture(self, event, views, busy, failed, draw):
+        """看圖指令共用的冷卻與出圖。draw(now) 回圖檔 bytes，或回一句話表示現在沒有圖。"""
         now = self._clock()
         cooldown = self.config.get("visit_cooldown_sec", 60)
         cooldown = cooldown if type(cooldown) is int and cooldown >= 0 else 60
-        self._visits = {key: t for key, t in self._visits.items() if now - t < cooldown}
+        for key in [key for key, t in views.items() if now - t >= cooldown]:
+            del views[key]
         umo = event.unified_msg_origin
-        if umo in self._visits:
-            yield event.plain_result(f"剛參觀過{self._owner()}的小屋，等一下再來吧。")
-            return
-        path = self.directory / "visit.png"
+        if umo in views:
+            return event.plain_result(busy)
+        views[umo] = now  # 先占冷卻，同時打指令只畫一張；沒畫成再放掉
+        image = None
         try:
-            life = (await self.hub.snapshot(now, False)).life
-            pet = self.get_pet_state("fish")  # 有名字就畫進魚缸
-            room = dict(self._room(now, life), pet_fish=isinstance(pet, dict) and bool(pet.get("name")))
-            render.compose(room, life, path)
+            image = await draw(now)
         except Exception as exc:
-            warn("合成小屋圖片失敗", exc)
-            yield event.plain_result("現在拍不到小屋，晚一點再來參觀吧。")
+            warn("合成圖片失敗", exc)
+            image = failed
+        finally:  # 含被取消；只放掉自己占的，不動別人後來占的
+            if not isinstance(image, bytes) and views.get(umo) is now:
+                del views[umo]
+        if not isinstance(image, bytes):
+            return event.plain_result(image)
+        return event.chain_result([Image.fromBytes(image)])  # 直接給圖檔內容，不共用檔案，才不會送成別人的那張
+
+    @filter.command("參觀")
+    async def visit(self, event: AstrMessageEvent):
+        """看角色小屋現在的樣子"""
+        if not self._active("visit_enabled"):
             return
-        self._visits[umo] = now
-        yield event.image_result(str(path))
+
+        async def draw(now):
+            life = self._shown_life(now)
+            if life is None:
+                return "小屋的狀態還在更新，過一兩分鐘再來吧。"
+            pet = self.get_pet_state("fish")  # 有名字就畫進魚缸
+            # 不走 _room()：那會順便替小鎮換日排程，也會動到公開房間的時間戳
+            room = public.public_room(self.world, now, life, self._asleep(life))
+            room["pet_fish"] = isinstance(pet, dict) and bool(pet.get("name"))
+            return await asyncio.to_thread(render.compose, room, life)
+
+        yield await self._picture(event, self._visits, f"剛參觀過{self._owner()}的小屋，等一下再來吧。",
+                                  "現在拍不到小屋，晚一點再來參觀吧。", draw)
+
+    @filter.command("鎮上")
+    async def town_view(self, event: AstrMessageEvent):
+        """看小鎮地圖：鄰居和小屋主人現在在哪"""
+        if not self._active("visit_enabled"):
+            return
+        if self.town is None:
+            yield event.plain_result("小鎮還沒打開，請管理員到小屋世界的設定打開「小鎮鄰居」。")
+            return
+
+        async def draw(now):
+            life = self._shown_life(now) or {}
+            place, act = town_runtime.locate(life)
+            view = self.town.peek(now, place, act)  # 只讀，不換日排程
+            if view is None:
+                return "鎮上今天的行程還沒排好，過一兩分鐘再來吧。"
+            doing = public.public_room(self.world, now, life, act == "sleep")["doing"]
+            return await asyncio.to_thread(town_map.compose, self.town.cast, view, doing)
+
+        yield await self._picture(event, self._town_views, "剛看過鎮上，等一下再來吧。",
+                                  "現在看不到鎮上，晚一點再來吧。", draw)
 
 
 class CabinEventsService:

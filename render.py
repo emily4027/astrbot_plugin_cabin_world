@@ -1,6 +1,7 @@
 """用 Pillow 畫房間，缺少正式 PNG 時以色塊補上。"""
 
 from contextlib import contextmanager
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -157,8 +158,9 @@ def scene(manifest, room, life=None):
     return sorted(draws, key=lambda row: row[0])
 
 
-def compose(room, life, path, assets=ASSETS):
-    """底圖＋固定家具＋已擺家具＋她（依 depth 由後往前疊）；睡覺時她躺在床上、關燈只留燈光。"""
+def compose(room, life=None, assets=ASSETS):
+    """回傳 PNG bytes，不落地：同時有人參觀時才不會拿到別人那張。
+    底圖＋固定家具＋已擺家具＋她（依 depth 由後往前疊）；睡覺時她躺在床上、關燈只留燈光。"""
     manifest = json.loads((assets / "manifest.json").read_text(encoding="utf-8"))
     size = tuple(manifest.get("size") or SIZE)
     canvas = _sprite(assets, manifest["background"], size) or Image.new("RGBA", size, "#c9955f")
@@ -195,5 +197,6 @@ def compose(room, life, path, assets=ASSETS):
         box = ImageDraw.Draw(canvas).textbbox((0, 0), credit, font=font)
         ImageDraw.Draw(canvas).text((size[0] - box[2] - 10, size[1] - box[3] - 8), credit, fill=(255, 255, 255, 200),
                                     font=font, stroke_width=2, stroke_fill=(40, 30, 30, 200))
-    with atomic_output(path) as temporary:
-        canvas.convert("RGB").save(temporary, format="PNG", optimize=True)
+    output = BytesIO()
+    canvas.convert("RGB").save(output, format="PNG", optimize=True)
+    return output.getvalue()

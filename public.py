@@ -7,7 +7,7 @@ from .economy import FLOWERS, ITEMS, JOBS, SLOTS
 from .ledger import day_key
 
 
-VERSION = "0.5.1"
+VERSION = "0.10.0"
 # 單字（錢、買、擺、花、目標）太寬，「花時間」「買不到」都會中，改用兩字以上的詞
 KEYWORDS = ("存款", "存錢", "零用", "花錢", "買東西", "薪水", "多少錢", "有錢", "沒錢", "賺錢", "想買", "要買", "買了", "買什麼", "買到",
             "家具", "房間", "小屋", "佈置", "布置", "擺設", "存到", "打工", "上班", "花圃", "種花", "種子", "魚缸",
@@ -16,7 +16,7 @@ ACTIVITIES = {
     "idle": "在家發呆", "nap": "午睡", "meal": "吃飯", "fish": "釣魚", "feed_fish": "餵魚",
     "water_plant": "澆花", "shower": "洗澡", "soak": "泡湯", "read_comic": "看漫畫",
     "practice_song": "練唱", "diary": "寫日記", "walk": "散步", "swim": "游泳",
-    "watch_fish": "看魚", "play_game": "玩遊戲", "garden_water": "到前院澆花",
+    "watch_fish": "看魚", "play_game": "玩遊戲", "garden_water": "到前院澆花", "visit": "去鄰居家串門子",
     **{use: label for use, (_, _, label) in JOBS.items()},
     **dict(item.activity for item in ITEMS.values() if item.activity),
 }
@@ -108,7 +108,7 @@ def ledger_summary(world, now, room_basics=None):
     details = []
     for row in today["shifts"][:3]:
         wage = f"入帳 {row['wage']} 元" if row["wage"] is not None else "待結算"
-        details.append(f"{JOBS[row['use']][2]}（上班 {row['worked']}/{row['planned']} 分鐘，{wage}）")
+        details.append(f"{JOBS.get(row['use'], ('', '', '打工'))[2]}（上班 {row['worked']}/{row['planned']} 分鐘，{wage}）")
     shifts = "、".join(details)
     water = f"另有 {today['water']} 次因餘額不足改喝水。" if today["water"] else ""
     decor = f"另外添置了{furniture}。" if furniture else "其餘格位暫時空著。"

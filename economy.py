@@ -50,10 +50,12 @@ FLOWERS = {
 }
 SLOTS = ("desk", "window", "wall", "floor", "corner", "bedside", "ceiling", "door", "kitchen")
 JOBS = {
-    "job_aquarium": ("shop", "aquarium", "水族角照護"),
     "job_shop": ("shop", "counter", "顧小賣部"),
+    "job_arcade": ("arcade", "counter", "顧電玩城櫃台"),  # 0.8.0：鄰居 Gemini 娘也在這打工
+    "job_onsen": ("onsen", "counter", "顧湯屋櫃台"),  # 0.8.0：鄰居 Claude 娘也在這打工
     "job_fishing": ("park", "pier", "釣魚賣魚"),
 }
+REMOVED_WAGES = {"job_aquarium"}  # 0.8.0 拿掉的打工：舊設定還存著它的薪水時略過，不讓整份經濟設定載入失敗
 
 
 def load_economy(raw=None):
@@ -67,6 +69,8 @@ def load_economy(raw=None):
     for name, value in custom.items():
         original = defaults[name]
         if isinstance(original, dict):
+            if name == "wages" and isinstance(value, dict):
+                value = {key: wage for key, wage in value.items() if key not in REMOVED_WAGES}
             if not isinstance(value, dict) or value.keys() - original.keys():
                 raise ValueError("無效的經濟項目")
             if any(type(n) is not int or n < 0 for n in value.values()):
@@ -90,6 +94,8 @@ def week_start(day):
 
 
 def shift_pay(economy, key, use, planned, worked, fish=()):
+    if use not in economy["wages"]:  # 已拿掉的打工（舊帳本未結算的班）：不給薪水、不占打工額度
+        return 0, "removed"
     if 100 * worked < economy["half_percent"] * planned:
         return 0, "interrupted"
     jitter = economy["wage_jitter"]

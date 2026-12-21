@@ -63,7 +63,7 @@ class World:
         if self.ledger.post(conn, f"goal_reached:{goal}", now, "goal_reached", item=goal):
             self._queue(conn, "goal_reached", goal, now)
 
-    def tick(self, now, life, plan, fish, today_fish, *, plan_hook):
+    def tick(self, now, life, plan, today_fish, *, plan_hook):
         local = datetime.fromtimestamp(now)
         day = local.date().isoformat()
         entry = jobs.active_entry(plan, local)
@@ -74,7 +74,7 @@ class World:
                 # 先結束上一班。當前時段的取樣和漁獲屬於新時段。
                 jobs.settle_due(self.ledger, conn, self.economy, now)
                 jobs.register_shifts(conn, plan, local, self.economy["min_shift"])
-                shift = jobs.observe_shift(conn, now, local, entry, life.get("use"), fish)
+                shift = jobs.observe_shift(conn, now, local, entry, life.get("use"))
                 jobs.observe_catches(self.ledger, conn, local, entry, life.get("use"), today_fish,
                                      shift, self.economy["fish_prices"], phase2=self.phase2_enabled)
                 if self.phase2_enabled:

@@ -43,14 +43,6 @@ def _minutes(clock):
     return hours * 60 + minutes
 
 
-def _care_card(fish):
-    name, satiety, age = (fish.get(key) for key in ("name", "satiety", "age_days"))
-    if (isinstance(name, str) and name and type(satiety) in (float, int)
-            and 0 <= satiety <= 100 and type(age) is int and age >= 0):
-        return pack(dict(name=name[:30], satiety=satiety, age_days=age))
-    return None
-
-
 def register_shifts(conn, plan, local, min_shift=30):
     """行程一出來就把今天的班照「原始」起訖登記；之後臨時活動截短或改動都不改 planned。"""
     items = plan.get("items")
@@ -81,7 +73,7 @@ def register_shifts(conn, plan, local, min_shift=30):
                      (f"shift:{day}:{start}:{use}", day, start, end, ends_at, use, planned, 0))
 
 
-def observe_shift(conn, now, local, entry, use_now, fish):
+def observe_shift(conn, now, local, entry, use_now):
     """她現在的 use 是打工，就把這一分鐘記到「原始時段涵蓋現在」的那一班。"""
     if use_now not in JOBS:
         return None
@@ -94,9 +86,9 @@ def observe_shift(conn, now, local, entry, use_now, fish):
         return None
     minute = math.floor(now / 60)
     conn.execute("""
-        UPDATE shifts SET worked=MIN(worked+1, planned), last_minute=?, care=COALESCE(?,care)
+        UPDATE shifts SET worked=MIN(worked+1, planned), last_minute=?
         WHERE key=? AND wage IS NULL AND last_minute < ?
-    """, (minute, _care_card(fish) if use_now == "job_aquarium" else None, row["key"], minute))
+    """, (minute, row["key"], minute))
     return row["key"]
 
 

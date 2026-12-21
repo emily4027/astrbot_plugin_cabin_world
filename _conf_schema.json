@@ -10,6 +10,12 @@
     "default": "小屋主人",
     "hint": "顯示在 /參觀 的提示文字裡，例如「剛參觀過○○的小屋」。"
   },
+  "pet_fish_name": {
+    "description": "寵物魚的名字",
+    "type": "string",
+    "default": "泡泡",
+    "hint": "魚缸裡養的那條。只在內建作息、llm 模式自動取名時用，已經有名字就不改。"
+  },
   "life_source_mode": {
     "description": "生活來源",
     "type": "string",
@@ -19,7 +25,7 @@
       "llm",
       "plugin"
     ],
-    "hint": "builtin＝內建作息表加隨機活動（不花錢）；llm＝每天請下面選的模型排一次全天行程（一天一次呼叫，會花費）；plugin＝由其他插件提供 life-source 服務。拿不到來源時一律退回 builtin。"
+    "hint": "builtin＝內建作息表加隨機活動（不花錢）；llm＝每天請下面選的模型排一次全天行程（一天一次呼叫，會花費）；plugin＝由其他插件提供 life-source 服務。llm 排不出來會退回 builtin；plugin 拿不到來源時生活狀態留空。"
   },
   "life_provider": {
     "description": "排行程用的模型（llm 模式）",
@@ -32,7 +38,7 @@
     "description": "生活來源插件（plugin 模式）",
     "type": "string",
     "default": "",
-    "hint": "填對方的「作者/插件名」，例如 emily4027/astrbot_plugin_dafeiyu_life。對方要提供 life-source 服務；沒有服務時退回它舊的同步公開方法。"
+    "hint": "填對方的「作者/插件名」，例如 作者名/astrbot_plugin_my_life。對方要提供 life-source 服務；沒有服務時退回它舊的同步公開方法。"
   },
   "builtin_wake": {
     "description": "內建作息：起床時間（HH:MM）",
@@ -58,9 +64,11 @@
       "fish",
       "water_plant",
       "feed_fish",
-      "job_shop"
+      "job_shop",
+      "job_arcade",
+      "job_onsen"
     ],
-    "hint": "填活動代碼：idle、nap、meal、fish、feed_fish、water_plant、shower、soak、read_comic、practice_song、diary、walk、swim、watch_fish、play_game、garden_water；打工用 job_shop、job_aquarium、job_fishing（一天最多排一班）。三餐與睡覺是固定的。"
+    "hint": "填活動代碼：idle、nap、meal、fish、feed_fish、water_plant、shower、soak、read_comic、practice_song、diary、walk、swim、watch_fish、play_game、garden_water；打工用 job_shop、job_arcade、job_onsen、job_fishing（一天最多排一班）。三餐與睡覺是固定的。"
   },
   "builtin_job_chance": {
     "description": "內建作息：當天排打工的機率（％）",
@@ -77,7 +85,7 @@
     "description": "公告經過接話閘門",
     "type": "bool",
     "default": false,
-    "hint": "有裝接話閘門插件（astrbot_plugin_wake_gate）請打開：之後一定經過閘門才發公告，閘門暫時找不到（例：重載中）就先排隊，不會繞過。關著時直接發，用上面的公告冷卻。"
+    "hint": "只認資料夾名是 astrbot_plugin_wake_gate 的接話閘門插件（目前沒有公開版），沒有裝就保持關閉；有裝請打開：之後一定經過閘門才發公告，閘門暫時找不到（例：重載中）就先排隊，不會繞過。關著時直接發，用上面的公告冷卻。"
   },
   "phase2_enabled": {
     "description": "啟用水桶、前院花圃與家具擺設",
@@ -86,6 +94,7 @@
   },
   "plan_hook_enabled": {
     "description": "接入行程選項與採買",
+    "hint": "關掉後，內建作息也不會自己買東西、種花、養魚、照顧寵物",
     "type": "bool",
     "default": true
   },
@@ -95,7 +104,7 @@
     "default": true
   },
   "visit_enabled": {
-    "description": "啟用 /參觀",
+    "description": "啟用 /參觀 與 /鎮上",
     "type": "bool",
     "default": true
   },
@@ -113,7 +122,7 @@
     "description": "小屋經濟 JSON",
     "hint": "金額、工作額度與門檻皆用非負整數。可只覆寫需要調整的欄位。",
     "type": "string",
-    "default": "{\"opening\":20,\"free_sell_percent\":50,\"free_sell_cap\":8,\"tank_capacity\":3,\"bucket_days\":1,\"garden_dry_per_hour\":2,\"allowance\":5,\"daily_shifts\":1,\"weekly_shifts\":4,\"full_percent\":80,\"half_percent\":40,\"min_shift\":30,\"wage_jitter\":1,\"fishing_cap\":14,\"fallback_days\":3,\"prices\":{\"water\":0,\"oolong\":2,\"lemontea\":2,\"soda\":2,\"milk\":2,\"melonbar\":1,\"gummy\":2,\"fishcookie\":2,\"bread\":3,\"choco\":3,\"flower_seeds\":4,\"seed_cosmos\":3,\"seed_sunflower\":4,\"seed_hydrangea\":5,\"comic\":6,\"aquarium_plants\":8,\"star_stickers\":3,\"desk_lamp\":30,\"rug\":35,\"painting\":30,\"reading_chair\":45,\"display_shelf\":60,\"plant_stand\":40,\"star_lamp\":50,\"water_dispenser\":20},\"wages\":{\"job_aquarium\":9,\"job_shop\":10,\"job_fishing\":4},\"fish_prices\":{\"小鯽魚\":2,\"溪哥\":3,\"吳郭魚\":3,\"鯉魚\":5,\"大鯉魚\":10,\"舊鞋子\":0}}"
+    "default": "{\"opening\":20,\"free_sell_percent\":50,\"free_sell_cap\":8,\"tank_capacity\":3,\"bucket_days\":1,\"garden_dry_per_hour\":2,\"allowance\":5,\"daily_shifts\":1,\"weekly_shifts\":4,\"full_percent\":80,\"half_percent\":40,\"min_shift\":30,\"wage_jitter\":1,\"fishing_cap\":14,\"fallback_days\":3,\"prices\":{\"water\":0,\"oolong\":2,\"lemontea\":2,\"soda\":2,\"milk\":2,\"melonbar\":1,\"gummy\":2,\"fishcookie\":2,\"bread\":3,\"choco\":3,\"flower_seeds\":4,\"seed_cosmos\":3,\"seed_sunflower\":4,\"seed_hydrangea\":5,\"comic\":6,\"aquarium_plants\":8,\"star_stickers\":3,\"desk_lamp\":30,\"rug\":35,\"painting\":30,\"reading_chair\":45,\"display_shelf\":60,\"plant_stand\":40,\"star_lamp\":50,\"water_dispenser\":20},\"wages\":{\"job_shop\":10,\"job_arcade\":10,\"job_onsen\":9,\"job_fishing\":4},\"fish_prices\":{\"小鯽魚\":2,\"溪哥\":3,\"吳郭魚\":3,\"鯉魚\":5,\"大鯉魚\":10,\"舊鞋子\":0}}"
   },
   "announce_umo": {
     "description": "主動宣布的群組 UMO",
@@ -122,7 +131,7 @@
     "default": ""
   },
   "visit_cooldown_sec": {
-    "description": "同頻道參觀冷卻秒數",
+    "description": "同頻道 /參觀、/鎮上 冷卻秒數（各算各的）",
     "type": "int",
     "default": 60
   },
@@ -186,5 +195,17 @@
     "type": "string",
     "default": "",
     "hint": "空＝自動找（Windows 微軟正黑體、Linux Noto Sans CJK）；都找不到用預設字型（中文會變方塊）"
+  },
+  "town_enabled": {
+    "description": "小鎮鄰居（GPT 娘、Gemini 娘、Claude 娘）",
+    "type": "bool",
+    "default": true,
+    "hint": "只靠規則和機率，不花模型。AI 娘角色包授權 CC BY-NC-SA 4.0（造型 ZipZipPipe，場景 VADS），不能商用。"
+  },
+  "town_keywords": {
+    "description": "聊天提到這些詞才附鎮上見聞",
+    "type": "list",
+    "default": ["GPT娘", "Gemini娘", "Claude娘", "鄰居", "鎮上", "小鎮", "客人", "店裡"],
+    "hint": "空＝內建清單；不要放單獨的「GPT」「Claude」，群友罵產品時不該扯到鄰居"
   }
 }

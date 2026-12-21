@@ -13,7 +13,7 @@ from __future__ import annotations
 import asyncio
 from contextlib import ExitStack
 
-from astrbot.api import logger  # 插件市場規定 logger 只能從 astrbot.api 匯入；離線測試請自行替換 astrbot.api
+from astrbot.api import logger  # 插件市場規定：logger 只能從 astrbot.api 匯入（離線測試由 tests/conftest.py 提供假模組）
 # 記錄前綴用插件名（正式載入名像 data.plugins.astrbot_plugin_xxx.delivery）
 _TAG = next((part.removeprefix("astrbot_plugin_") for part in __name__.split(".")
              if part.startswith("astrbot_plugin_")), "shared")

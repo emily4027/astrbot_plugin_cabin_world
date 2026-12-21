@@ -160,7 +160,7 @@ def update_fish(ledger, now, hunger_per_hour, *, feed=False, create=True):
             current = fish_feed(current, now)
         if current != saved:
             ledger.put(conn, _KEYS["fish"], current)
-        # 水族角的照護紀錄直接讀帳本，沿用生活最近交來的飽足消耗速率。
+        # 寵物魚的狀態直接讀帳本，沿用生活最近交來的飽足消耗速率。
         rate = _hunger_rate(hunger_per_hour)
         if rate != ledger.get(conn, _RATE_KEY, HUNGER_PER_HOUR):
             ledger.put(conn, _RATE_KEY, rate)
@@ -175,6 +175,9 @@ def update_plant(ledger, now, *, water=False):
         if current != saved:
             ledger.put(conn, _KEYS["plant"], current)
         return description if water else current
+
+
+AUTO = "auto"  # 內建規則幫忙取的預設名字
 
 
 def save_name(ledger, kind, *, name=None, name_note=None, named_by=None, named_at=None,
@@ -197,8 +200,9 @@ def save_name(ledger, kind, *, name=None, name_note=None, named_by=None, named_a
         if expected_born is not None and born != expected_born:
             return False
         if name is not None:
-            if state.get("name"):
-                return False
+            if state.get("name") and (state.get("named_by") != AUTO or named_by == AUTO):
+                return False  # 內建規則取的預設名字，別人可以改一次
+            changes.setdefault("named_by", "")
         elif not state.get("name") or "name_note" in state or (
                 expected_name is not None and state.get("name") != expected_name):
             return False
