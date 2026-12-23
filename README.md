@@ -1,4 +1,18 @@
-# 肥魚谷物語（astrbot_plugin_cabin_world）
+<div align="center">
+
+<img src="logo.png" width="128" alt="肥魚谷物語圖示">
+
+# 肥魚谷物語
+
+**讓你的 AI 角色住進像素小屋，自己上班、存錢、交鄰居、過節**
+
+[![AstrBot](https://img.shields.io/badge/AstrBot-%E2%89%A54.30.4-4A90D9)](https://github.com/AstrBotDevs/AstrBot)
+[![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![實測：Discord、網頁聊天](https://img.shields.io/badge/%E5%AF%A6%E6%B8%AC-Discord%20%7C%20%E7%B6%B2%E9%A0%81%E8%81%8A%E5%A4%A9-5865F2?logo=discord&logoColor=white)](#可以用在哪些平台)
+[![程式授權：MIT](https://img.shields.io/badge/%E7%A8%8B%E5%BC%8F-MIT-3DA639)](LICENSE)
+[![角色圖授權：CC BY-NC-SA 4.0](https://img.shields.io/badge/%E8%A7%92%E8%89%B2%E5%9C%96-CC%20BY--NC--SA%204.0-E08A3C)](#授權)
+
+</div>
 
 > 原名「小屋世界」，1.0.0 起改名，避免跟原作撞名。插件 ID、資料夾、設定和存檔都沒變，直接更新就好。
 
