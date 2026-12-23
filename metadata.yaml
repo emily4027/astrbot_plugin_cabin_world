@@ -1,10 +1,10 @@
 name: astrbot_plugin_cabin_world
-display_name: 小屋世界
+display_name: 肥魚谷物語
 author: emily4027
-version: 0.10.0
-desc: 讓 AI 角色在像素小屋裡生活：領零用錢、打工、釣魚、種花、存錢買家具，用 /參觀 看小屋。裝這一個插件就能用，也能接自己的插件當「生活來源」。靈感與美術來自 VADS 的《小屋世界 Cabin World》（CC BY 4.0）。
+version: 1.0.0
+desc: （原名小屋世界）讓 AI 角色在像素小屋裡生活：領零用錢、打工、釣魚、種花、存錢買家具，問它「你在哪」或用 /參觀 就能看小屋。裝這一個插件就能用，也能接自己的插件當「生活來源」。靈感與場景美術來自 VADS 的《小屋世界 Cabin World》（CC BY 4.0）；角色圖造型 ZipZipPipe、上善無形（CC BY-NC-SA 4.0，不能商用）。
 short_desc: 像素小屋、打工、買家具、釣魚、花圃
 repo: "https://github.com/emily4027/astrbot_plugin_cabin_world"
 astrbot_version: ">=4.30.4"
 tags:
-  - discord
+  - 娛樂

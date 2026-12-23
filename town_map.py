@@ -18,11 +18,13 @@ SPOTS = {
     "onsen": (20.8, 25.6, 6), "home_gpt": (48.5, 25.6, 6), "home_gemini": (78.5, 25.6, 6),
     "shop": (16.3, 57.8, 35.5), "park": (40, 53, 35), "xjhome": (81.7, 57.8, 35.5),
     "arcade": (17.9, 88.5, 67.5), "restaurant": (46.9, 88.5, 67.5), "home_claude": (76.5, 88.5, 67.5),
+    "beach": (95, 77, 67.5),
 }
 FACE_SHIFT = {"avatar_fish_happy.png": 13 / 220}  # 臉不在原圖正中的頭像：往右移圖寬的幾分之幾
 ACTS = {"buy_drink": "買飲料", "chores": "做家事", "dinner": "聚餐", "eat": "吃東西", "leave_note": "留了便條",
         "play": "玩", "read": "看書", "rest": "休息", "sleep": "睡覺", "soak": "泡湯", "visit": "串門子",
-        "walk": "散步", "work": "打工"}
+        "walk": "散步", "work": "打工",
+        "stall": "擺攤"}
 CREDIT = "角色造型：ZipZipPipe、上善無形（CC BY-NC-SA 4.0）"
 
 

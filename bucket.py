@@ -7,7 +7,8 @@ from .ledger import day_key
 
 
 DEFAULT_NOTE = "沒特別決定"
-ACTIONS = {"sell", "keep", "eat"}
+STALL_NOTE = "擺攤"
+ACTIONS = {"sell", "keep", "eat", "stall"}  # stall：先留在水桶，今天擺攤時原價賣；沒擺成就照過期處理
 
 
 def tank(conn):
@@ -45,13 +46,15 @@ def resolve(ledger, conn, now, economy, decisions, *, expired=False):
         choices = {}
 
     room = capacity(conn, economy) - len(tank(conn))
-    sold = conn.execute("SELECT COALESCE(SUM(amount),0) FROM ledger WHERE day=? AND kind='fish_sell'",
-                        (day,)).fetchone()[0]
+    sold = conn.execute("SELECT COALESCE(SUM(amount),0) FROM ledger WHERE day=? AND kind='fish_sell' AND note!=?",
+                        (day, STALL_NOTE)).fetchone()[0]
     remaining = economy["free_sell_cap"] - sold
     for row in rows:
         name = row["fish"]
         action, amount = choices.get(name, "eat"), 0
         note = "" if name in choices else DEFAULT_NOTE
+        if action == "stall":
+            continue
         if action == "keep":
             if room > 0:
                 room -= 1
@@ -69,6 +72,18 @@ def resolve(ledger, conn, now, economy, decisions, *, expired=False):
         conn.execute("UPDATE bucket SET disposition=?, decided_day=? WHERE key=?", (action, day, row["key"]))
     if rows and not expired:
         ledger.post(conn, key, now, "fish_pick")
+
+
+def sell_at_stall(ledger, conn, now, economy, day, room):
+    """擺攤：水桶裡到那天為止還沒處理的魚照原價賣，貴的先賣，賣到 room 元為止；賣剩的留在水桶。"""
+    rows = conn.execute("SELECT * FROM bucket WHERE disposition='pending' AND day<=? ORDER BY rowid", (day,)).fetchall()
+    for row in sorted(rows, key=lambda row: -economy["fish_prices"][row["fish"]]):
+        price = economy["fish_prices"][row["fish"]]
+        if price > room:
+            continue
+        room -= price
+        ledger.post(conn, f"fish:{row['key']}", now, "fish_sell", price, row["fish"], STALL_NOTE)
+        conn.execute("UPDATE bucket SET disposition='sell', decided_day=? WHERE key=?", (day_key(now), row["key"]))
 
 
 def charge_snack(ledger, conn, now, key, code):

@@ -11,40 +11,30 @@
     "arcade": "電玩城",
     "home_gpt": "GPT 娘的家",
     "home_gemini": "Gemini 娘的家",
-    "home_claude": "Claude 娘的家"
+    "home_claude": "Claude 娘的家",
+    "beach": "海灘"
   },
-  "place_kind": {"restaurant": "meal", "park": "walk", "arcade": "play", "onsen": "soak", "shop": "shop"},
-  "slots": [
-    {"name": "dawn", "start": "06:00", "end": "08:00"},
-    {"name": "morning", "start": "08:00", "end": "10:00"},
-    {"name": "forenoon", "start": "10:00", "end": "12:00"},
-    {"name": "noon", "start": "12:00", "end": "14:00"},
-    {"name": "pm1", "start": "14:00", "end": "16:00"},
-    {"name": "pm2", "start": "16:00", "end": "18:00"},
-    {"name": "evening", "start": "18:00", "end": "20:30"},
-    {"name": "late", "start": "20:30", "end": "22:00"},
-    {"name": "night", "start": "22:00", "end": "24:00"}
-  ],
-  "work_slots": ["pm1", "pm2"],
+  "place_kind": {"restaurant": "meal", "park": "walk", "arcade": "play", "onsen": "soak", "shop": "shop", "beach": "beach"},
   "shift": ["14:00", "18:00"],
-  "shifts_per_week": 3,
-  "friday_slots": ["evening"],
-  "target_changes": [4, 7],
-  "stay_penalty": 0.6,
+  "shifts_per_week": 4,
+  "shifts_per_day": 2,
+  "stall_chance": 0.5,
+  "eat_out": 0.6,
+  "target_changes": [4, 10],
+  "stay": 1.5,
   "event_chance": 0.55,
   "meet_chance": 0.5,
   "gossip_chance": 0.25,
   "max_npc_events": 4,
-  "shop_customers": {"1": 2, "2": 3, "3": 3, "4": 2},
   "bond_init": {"npc": 35, "fish": 30},
   "bond_decay": 0.7,
   "bond_gain": {"chat": 1, "walk": 1.2, "meal": 1.2, "dinner": 2, "play": 1.2, "soak": 1.2, "visit": 1.5, "shop": 0.8,
                 "customer": 1, "help_stock": 1.5, "fish_chat": 1, "fish_visit": 1.5, "fish_clerk": 0.8,
-                "fish_guest": 1.5, "help_arcade": 1.5, "help_onsen": 1.5},
+                "fish_guest": 1.5, "help_arcade": 1.5, "help_onsen": 1.5, "beach": 1.2, "help_beach": 1.5},
   "weather_mult": {
-    "rain": {"park": 0.2, "home": 1.5, "arcade": 1.3, "onsen": 1.3},
+    "rain": {"park": 0.2, "beach": 0.05, "home": 1.5, "arcade": 1.3, "onsen": 1.3},
     "cloudy": {"park": 0.8},
-    "sunny": {"park": 1.2}
+    "sunny": {"park": 1.2, "beach": 1.2}
   },
   "npcs": [
     {
@@ -56,7 +46,7 @@
     {
       "id": "gemini", "name": "Gemini 娘", "home": "home_gemini", "wake": "08:00", "sleep": "24:00",
       "work": "arcade", "traits": ["好奇", "愛亂跑"], "quirk": "常迷路、說完又改口",
-      "mult": {"arcade": 1.6, "park": 1.5, "home": 0.5, "onsen": 0.8},
+      "mult": {"arcade": 1.6, "park": 1.5, "beach": 1.6, "home": 0.5, "onsen": 0.8},
       "roster": "Gemini 娘：好奇心旺盛、愛亂跑的鄰居，常常迷路、說完又改口，在電玩城打工。"
     },
     {
@@ -66,18 +56,16 @@
       "roster": "Claude 娘：安靜愛看書的鄰居，太客氣、動不動就道歉，在湯屋櫃台打工。"
     }
   ],
-  "schedule": {
-    "dawn": [["home", "chores", 5], ["home", "rest", 2], ["park", "walk", 3], ["shop", "buy_drink", 2]],
-    "morning": [["home", "read", 2], ["park", "walk", 3], ["shop", "buy_drink", 3], ["restaurant", "eat", 3], ["onsen", "soak", 1]],
-    "forenoon": [["park", "walk", 3], ["shop", "buy_drink", 2], ["arcade", "play", 2], ["onsen", "soak", 2], ["home", "read", 3], ["$visit", "visit", 1]],
-    "noon": [["restaurant", "eat", 6], ["shop", "buy_drink", 1], ["home", "rest", 1], ["park", "rest", 1]],
-    "pm1": [["shop", "buy_drink", 2], ["park", "walk", 3], ["arcade", "play", 3], ["onsen", "soak", 2], ["home", "read", 2], ["$visit", "visit", 2]],
-    "pm2": [["shop", "buy_drink", 2], ["park", "walk", 3], ["arcade", "play", 3], ["onsen", "soak", 2], ["home", "chores", 2], ["$visit", "visit", 2]],
-    "evening": [["restaurant", "eat", 5], ["home", "chores", 2], ["onsen", "soak", 2], ["park", "walk", 1], ["$visit", "visit", 2]],
-    "late": [["home", "rest", 3], ["onsen", "soak", 2], ["$visit", "visit", 3], ["arcade", "play", 1], ["park", "walk", 1]],
-    "night": [["home", "rest", 6], ["home", "read", 3], ["onsen", "soak", 1], ["$visit", "visit", 1]]
-  },
+  "likes": [
+    ["home", "read", 4], ["home", "rest", 3], ["home", "chores", 2], ["park", "walk", 3], ["park", "rest", 1],
+    ["beach", "walk", 2], ["shop", "buy_drink", 3], ["arcade", "play", 3], ["onsen", "soak", 2], ["$visit", "visit", 2]
+  ],
+  "night": "20:30",
+  "night_mult": {"home": 4, "park": 0.3, "beach": 0.2, "shop": 0.3, "arcade": 0.5, "$visit": 0.6},
   "lexicon": {
+    "beach": ["{a}和{b}沿著海邊走，浪一來就一起往後跳。", "{a}撿到一個完整的貝殼，{b}說放在耳邊聽得到海。", "{a}和{b}坐在漂流木上看海，誰也沒說話，但很舒服。", "{b}的鞋子進了沙，{a}扶著她倒了半天。", "{a}和{b}堆了一座沙堡，浪一來就少了一半。", "{a}指著遠處的小島，{b}說哪天要划船過去看看。", "{a}和{b}比誰的腳印踩得比較直，結果都歪歪的。", "{b}對著海大喊了一聲，{a}嚇一跳，然後也跟著喊。"],
+    "customer_beach": ["{a}在{b}的攤子前挑了好久，最後買了一個貝殼吊飾。", "{a}聞到魚很新鮮，跟{b}買了一條回去煮。", "{a}買了一瓶裝著小貝殼的玻璃瓶，{b}多送了她一顆。", "{a}蹲在{b}的攤子前，把每個貝殼都看了一遍。", "{a}問{b}這條魚是不是今天釣的，聽完馬上掏錢。", "{a}來{b}的攤子捧場，順便站著聊了一下。", "{a}買了兩個吊飾，說一個自己戴、一個送人。", "{a}跟{b}殺價殺到一半自己先不好意思，照原價買了。"],
+    "help_beach": ["{a}在旁邊擺攤，順手幫{b}把布簾綁好。", "{a}和{b}的攤子並排，客人少的時候就互相聊天。", "{a}幫{b}顧了一下攤子，讓她去喝口水。", "{a}把多的繩子分給{b}，兩個人一起串貝殼。", "風一吹，{a}趕快幫{b}壓住桌上的東西。", "{a}教{b}把魚排得好看一點，客人真的變多了。", "{a}和{b}交換了一個自己攤子上的小東西。", "收攤時{a}陪{b}一起把沙子抖乾淨。"],
     "chat": [
       "{a}和{b}靠在一起聊了好一會兒，也不知道在聊什麼，反正很開心。",
       "{a}跟{b}在那邊嘰嘰喳喳，旁邊的人都聽不懂。",
@@ -198,20 +186,6 @@
       "{a}和{b}一起數了今天換出去的彩票。",
       "{a}跟{b}說今天客人好多，兩人一起撐過了尖峰。"
     ],
-    "passer_arcade": [
-      "一個小朋友拿著零用錢來換了五枚代幣。",
-      "一位上班族下班順路來玩了一局賽車。",
-      "兩個學生在格鬥機台前吵了起來，又一起笑了。",
-      "一位阿伯在象棋機前坐了好久。",
-      "一個戴耳機的鎮民在節奏機台前跳得滿頭汗。",
-      "一位媽媽帶著孩子來夾娃娃，夾到一隻小熊。",
-      "一個旅人問了路，順便玩了一局踩地雷。",
-      "一對情侶在拍貼機前擺了好幾個姿勢。",
-      "一位老奶奶來換代幣，說要給孫子玩。",
-      "一個鎮民把彩票全換成了糖果。",
-      "兩個小孩合玩一台機器，一人控制一隻手。",
-      "一位常客默默刷新了貪食蛇的紀錄。"
-    ],
     "customer_onsen": [
       "{a}來湯屋泡湯，在櫃台跟{b}買了一瓶牛奶。",
       "{a}泡完湯紅著臉跑來櫃台，說今天水溫剛好。",
@@ -231,20 +205,6 @@
       "{a}趁空檔跟{b}在休息區喝了杯茶。",
       "{a}提醒{b}休息區的電扇要記得關。",
       "{a}和{b}一起把浴衣按尺寸分好。"
-    ],
-    "passer_onsen": [
-      "一位阿伯泡完湯，滿足地喝了一瓶咖啡牛奶。",
-      "一個旅人進來問今天還能不能泡。",
-      "一位媽媽帶著小孩來泡湯，小孩一直說好燙。",
-      "兩個鎮民泡完湯在門口吹風聊天。",
-      "一位老奶奶慢慢地把鞋子擺進鞋櫃。",
-      "一個下班的鎮民進來說只想泡十分鐘。",
-      "一位常客說今天的水特別舒服。",
-      "一個小朋友在休息區打瞌睡。",
-      "一位鎮民忘了帶毛巾，在櫃台借了一條。",
-      "兩個學生泡完湯比賽誰的牛奶先喝完。",
-      "一位師傅泡完湯說腰不痛了。",
-      "一個旅人在休息區寫了張明信片。"
     ],
     "fish_chat": [
       "{a}走過來跟{b}打了聲招呼，聊了幾句近況。",
@@ -285,20 +245,6 @@
       "{a}趁空檔跟{b}抱怨今天客人好多。",
       "{a}看著{b}玩了一會兒，在旁邊小聲加油。",
       "{a}說了句謝謝光臨，聲音特別溫柔。"
-    ],
-    "passer": [
-      "一個戴帽子的鎮民來買便當。",
-      "一位拎著菜籃的阿姨買了一瓶醬油。",
-      "一個小朋友踮著腳買了支冰棒。",
-      "一位騎腳踏車的鎮民停下來買了瓶水。",
-      "一個趕路的上班族買了個麵包就走。",
-      "一位老爺爺慢慢挑了包餅乾。",
-      "一個戴眼鏡的鎮民在飲料櫃前看了很久，最後買了茶。",
-      "一位抱著貓的鎮民買了罐貓罐頭。",
-      "兩個放學的小孩合買了一包糖果。",
-      "一個路過的旅人問了路，順便買了瓶水。",
-      "一位提著工具箱的師傅買了罐咖啡。",
-      "一位散步的鎮民買了份報紙。"
     ],
     "gossip": [
       "{a}壓低聲音說：「欸你知道嗎？{text}」",

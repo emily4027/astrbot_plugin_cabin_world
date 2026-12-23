@@ -1,6 +1,7 @@
 """小鎮 NPC 純函式核心：行程、NPC 之間的事、跟小屋主人的互動、交情分數。
 
-不 import astrbot、不碰網路、不呼叫模型。所有「亂數」都由 sha256(日期＋角色＋…) 決定，
+不碰網路、不呼叫模型。排一天的方法跟小屋主人的內建作息共用（life_source.day_blocks），
+這裡只放鄰居自己的：喜好、打工日、天氣、串門子、週五聚餐。所有「亂數」都由 sha256(日期＋角色＋…) 決定，
 同樣的輸入一定得到同樣的結果，重開機不會重排、也不會重複。
 
 資料流：
@@ -18,11 +19,14 @@ import json
 import re
 from pathlib import Path
 
+from .life_source import SHIFT_STARTS, day_blocks, rng_for
+
 FISH = "fish"
+PARTY = "party"  # 節日聚會的事件種類
 DEFAULT_CAST = Path(__file__).with_name("town_cast.json")
 PLAN_TRIES = 40
-# 公開近況頁可能出現的固定活動代碼（除了行程表裡有的以外）
-EXTRA_ACTS = ("sleep", "work", "dinner", "visit", "leave_note")
+# 公開近況頁可能出現的固定活動代碼（除了喜好表裡有的以外）
+EXTRA_ACTS = ("sleep", "work", "stall", "eat", "dinner", "visit", "leave_note")
 
 
 # ---------- 小工具 ----------
@@ -64,6 +68,15 @@ def host_of(cast, her_place, her_act=None):
     return next((npc["id"] for npc in cast["npcs"] if npc["home"] == her_place), None)
 
 
+def party_guests(cast, plans, hhmm, her_place, her_act=None):
+    """她在家跟鄰居慶祝時，這時候醒著的鄰居 id；平常是空的。"""
+    if her_place not in ("xjhome", "beach") or her_act not in PARTY_LINES:
+        return []
+    if her_act == "countdown":  # 跨年夜大家都晚睡
+        return [npc["id"] for npc in cast["npcs"]]
+    return [npc["id"] for npc in cast["npcs"] if _seg_at(plans.get(npc["id"], []), _mins(hhmm))]
+
+
 def visit_choices(cast):
     """給她排行程用的串門子選項：(鄰居家, 物件, use) → 顯示文字。"""
     return {(npc["home"], "guest_seat", "visit"): f"去 {npc['name']}家串門子" for npc in cast["npcs"]}
@@ -90,16 +103,11 @@ def load_cast(path=None):
             raise ValueError(f"{npc['id']} 的家或打工地點不在地點表")
         if not 0 <= _mins(npc["wake"]) < _mins(npc["sleep"]) <= 1440:
             raise ValueError(f"{npc['id']} 的起床睡覺時間無效")
-    last = None
-    for slot in cast["slots"]:
-        if last is not None and _mins(slot["start"]) != last:
-            raise ValueError("時段必須首尾相接")
-        last = _mins(slot["end"])
-        for place, _act, weight in cast["schedule"][slot["name"]]:
-            if place not in ("home", "$visit") and place not in places:
-                raise ValueError(f"行程表有未知地點 {place}")
-            if weight <= 0:
-                raise ValueError("權重必須大於 0")
+    for place, _act, weight in cast["likes"]:
+        if place not in ("home", "$visit") and place not in places:
+            raise ValueError(f"喜好表有未知地點 {place}")
+        if weight <= 0:
+            raise ValueError("權重必須大於 0")
     for kind, lines in cast["lexicon"].items():
         if len(lines) < 8:
             raise ValueError(f"句庫 {kind} 少於 8 句")
@@ -132,60 +140,59 @@ def _weather_mult(cast, weather, place):
 
 
 def _plan_once(cast, day, weather, bonds, salt):
-    npcs = cast["npcs"]
     friday = date.fromisoformat(day).weekday() == 4
-    shifts = {npc["id"]: _on_shift(cast, npc["id"], day) for npc in npcs}
-    rows = {npc["id"]: [] for npc in npcs}
-    prev = {npc["id"]: npc["home"] for npc in npcs}
-    for slot in cast["slots"]:
-        lo, hi = _mins(slot["start"]), _mins(slot["end"])
-        choice = {}
-        for npc in npcs:
-            nid = npc["id"]
-            start, end = max(lo, _mins(npc["wake"])), min(hi, _mins(npc["sleep"]))
-            if end <= start:
+    rows = {}
+    for npc in cast["npcs"]:
+        nid, home = npc["id"], npc["home"]
+        rng = rng_for(day, f"{nid}|{salt}")
+
+        def pick(start, previous):
+            options = []
+            for place, act, weight in cast["likes"]:
+                if place != "home" and start < _mins(npc["wake"]) + 45:  # 剛起床先待在家
+                    continue
+                weight *= npc["mult"].get(place, 1.0) * _weather_mult(cast, weather, place)
+                if start >= _mins(cast["night"]):
+                    weight *= cast["night_mult"].get(place, 1.0)
+                if previous and place == previous[0]:
+                    weight *= 0.1 if place == "$visit" else cast["stay"]  # 愛待在同一處，但不會連著串門子
+                options.append(((place, act), weight))
+            return _weighted(options, rng.random())
+
+        work = []
+        if _on_shift(cast, nid, day):
+            work = [(start, (npc["work"], "work")) for start in rng.sample(SHIFT_STARTS, cast["shifts_per_day"])]
+        stall = cast["stall_chance"] * npc["mult"].get("beach", 1.0) * _weather_mult(cast, weather, "beach")
+        if not work and rng.random() < stall:
+            work = [(rng.choice(SHIFT_STARTS), ("beach", "stall"))]
+        rows[nid] = []
+        for start, end, use in day_blocks(rng, _mins(npc["wake"]), _mins(npc["sleep"]), pick, work):
+            if use == "sleep":
                 continue
-            if slot["name"] in cast["work_slots"] and shifts[nid]:
-                pick = [npc["work"], "work"]
-            elif friday and slot["name"] in cast["friday_slots"]:
-                pick = ["restaurant", "dinner"]
-            else:
-                options = []
-                for place, act, weight in cast["schedule"][slot["name"]]:
-                    real = npc["home"] if place == "home" else place
-                    weight *= npc["mult"].get(place, 1.0) * _weather_mult(cast, weather, place)
-                    if real == prev[nid]:
-                        weight *= cast["stay_penalty"]
-                    options.append(((real, act), weight))
-                pick = list(_weighted(options, _rand(day, salt, slot["name"], nid, "pick")))
-            choice[nid] = {"start": start, "end": end, "place": pick[0], "act": pick[1], "with": []}
-        _resolve_visits(cast, day, salt, slot["name"], choice, bonds)
-        for nid, item in choice.items():
-            prev[nid] = item["place"]
-            rows[nid].append(item)
+            if use == "meal":
+                out = start >= 660 and rng.random() < cast["eat_out"] * npc["mult"].get("restaurant", 1.0)
+                use = ("restaurant", "dinner") if friday and start >= 1020 else ("restaurant", "eat") if out else ("home", "eat")
+            place = home if use[0] == "home" else use[0]
+            rows[nid].append({"start": start, "end": end, "place": place, "act": use[1], "with": []})
+    _resolve_visits(cast, day, salt, rows, bonds)
     return {nid: _merge(items) for nid, items in rows.items()}
 
 
-def _resolve_visits(cast, day, salt, slot_name, choice, bonds):
-    """$visit 改成實際去處：交情最高、而且當下人在家的鄰居（或小屋主人家）。"""
+def _resolve_visits(cast, day, salt, rows, bonds):
+    """$visit 改成實際去處：交情最高、而且整段時間都在自己家的鄰居（或小屋主人家）。"""
     npcs = _npcs(cast)
-    hosts = [nid for nid, item in choice.items() if item["place"] == npcs[nid]["home"]]
-    for nid, item in choice.items():
-        if item["place"] != "$visit":
-            continue
-        options = []
-        for host in hosts:
-            if host != nid:
-                score = bonds.get(_pair(nid, host), 0) + _rand(day, salt, slot_name, nid, host) * 10
-                options.append((score, host))
-        fish_score = bonds.get(_pair(nid, FISH), 0) - 15 + _rand(day, salt, slot_name, nid, FISH) * 10
-        options.append((fish_score, FISH))
-        _, target = max(options)
-        if target == FISH:
-            item["place"], item["with"] = "xjhome", [FISH]
-        else:
-            item["place"], item["with"] = npcs[target]["home"], [target]
-            choice[target]["with"].append(nid)
+    for nid, items in rows.items():
+        for item in items:
+            if item["place"] != "$visit":
+                continue
+            options = [(bonds.get(_pair(nid, FISH), 0) - 15 + _rand(day, salt, item["start"], nid, FISH) * 10, FISH)]
+            for host, segs in rows.items():
+                if host != nid and segs[0]["start"] <= item["start"] and item["end"] <= segs[-1]["end"] and all(
+                        seg["place"] == npcs[host]["home"] for seg in segs
+                        if seg["start"] < item["end"] and seg["end"] > item["start"]):
+                    options.append((bonds.get(_pair(nid, host), 0) + _rand(day, salt, item["start"], nid, host) * 10, host))
+            _, target = max(options)
+            item["place"], item["with"] = ("xjhome" if target == FISH else npcs[target]["home"]), [target]
 
 
 def _merge(items):
@@ -212,7 +219,7 @@ def _changes(segs):
 def plan_day(cast, day, weather=None, bonds=None):
     """每個 NPC 當天全天行程 {npc_id: [{start,end,place,act,with?}]}，涵蓋起床到睡覺。
 
-    同輸入同結果。為了讓每人每天換地點 4～7 次，會用固定順序的「鹽」重排，
+    同輸入同結果。為了讓每人每天換地點次數落在 target_changes，會用固定順序的「鹽」重排，
     取第一組符合的；40 次都不符合就用最後一組。
     """
     bonds = bonds if bonds is not None else initial_bonds(cast)
@@ -315,28 +322,26 @@ def npc_events(cast, plans, day, bonds):
     return sorted(kept, key=lambda e: (e["t"], e["key"]))
 
 
-# 她打工的地點 → (客人, 同事幫忙, 路人) 句庫；0.8.0 加電玩城、湯屋
-SHIFT_KINDS = {"shop": ("customer", "help_stock", "passer"),
-               "arcade": ("customer_arcade", "help_arcade", "passer_arcade"),
-               "onsen": ("customer_onsen", "help_onsen", "passer_onsen")}
+# 她打工的地點 → (客人, 同事幫忙) 句庫，客人都是鄰居；0.8.0 加電玩城、湯屋
+SHIFT_KINDS = {"shop": ("customer", "help_stock"),
+               "arcade": ("customer_arcade", "help_arcade"),
+               "onsen": ("customer_onsen", "help_onsen"),
+               "beach": ("customer_beach", "help_beach")}  # 她的小攤子；一起擺攤的鄰居會幫忙
 
 
 SHIFT_SPAN = 120  # 一班最長 120 分鐘（排程規則）
 
 
 def _shop_shift_events(cast, plans, day, place="shop", start=None):
-    """小屋主人在 place 打工那一班的客人與幫手事件（1～4 位，NPC 加路人合計）。
+    """小屋主人在 place 打工那一班的客人與幫手事件（都是鄰居，客人最多 4 位；沒人來就是空的）。
     start（0.8.0）：她這班實際開始的 HH:MM，事件排在開工後 120 分鐘內；沒給就用 cast["shift"]（舊行為）。"""
-    customer_kind, help_kind, passer_kind = SHIFT_KINDS[place]
-    tag = "" if place == "shop" else place + "_"
+    customer_kind, help_kind = SHIFT_KINDS[place]
     if start is None:
         begin, finish = (_mins(x) for x in cast["shift"])
     else:
         begin = _mins(start) // 30 * 30
         finish = min(begin + SHIFT_SPAN, 1440)
     blocks = list(range(begin, finish, 30))
-    target = int(_weighted([(int(n), w) for n, w in cast["shop_customers"].items()],
-                           _rand(day, f"{tag}shop_count" if tag else "shop_count")))
 
     def first_block(seg):
         lo, hi = _mins(seg["start"]), _mins(seg["end"])
@@ -350,7 +355,7 @@ def _shop_shift_events(cast, plans, day, place="shop", start=None):
             block = first_block(seg)
             if block is None:
                 continue
-            (helpers if seg["act"] == "work" else customers).append((block, nid))
+            (helpers if seg["act"] in ("work", "stall") else customers).append((block, nid))
     customers.sort()
     customers = customers[:4]
     events = []
@@ -360,25 +365,33 @@ def _shop_shift_events(cast, plans, day, place="shop", start=None):
     for block, nid in helpers[:1]:
         t = _hhmm(block)
         events.append(_event(cast, day, t, place, [nid], help_kind, (day, t, nid, help_kind), fish=True))
-    used = {block for block, _ in customers}
-    free = sorted((b for b in blocks if b not in used), key=lambda b: _rand(day, b, tag + "passer"))
-    passers = sorted(free[:max(0, target - len(customers))])
-    base = int(_rand(day, tag + "passer_start") * 1000)
-    parity = date.fromisoformat(day).toordinal() % 2
-    pool = [t for i, t in enumerate(cast["lexicon"][passer_kind]) if i % 2 == parity]
-    for n, block in enumerate(passers):
-        t = _hhmm(block)
-        events.append({
-            "key": f"{day}|{t}|{tag}passer{n}|passer", "day": day, "t": t, "place": place, "who": [],
-            "kind": "passer", "text": pool[(base + n) % len(pool)], "fish": True,
-        })
     return sorted(events, key=lambda e: (e["t"], e["key"]))
+
+
+PARTY_LINES = {  # 節日聚會：她的活動 → 句子
+    "party": (
+        "{guests}來{fish}家一起慶祝，大家圍在一起分點心。",
+        "{guests}到{fish}家過節，每個人都帶了一點吃的。",
+        "{fish}家好熱鬧，{guests}都來了，點心一下子就分完。",
+        "{guests}來{fish}家慶祝，一起聊到很晚。",
+    ),
+    "countdown": (
+        "{guests}跟{fish}在海邊等跨年，煙火一放大家都叫了出來。",
+        "{guests}陪{fish}到海邊倒數，煙火映在海面上亮晶晶的。",
+        "{guests}和{fish}擠在沙灘上看煙火，誰也捨不得先回家。",
+    ),
+    "blow_candles": (
+        "{guests}圍著{fish}唱生日歌，看{fish}一口氣吹熄蠟燭。",
+        "{guests}來幫{fish}過生日，催{fish}許完願才准切蛋糕。",
+        "{guests}圍著大蛋糕，等{fish}吹完蠟燭一起拍手。",
+    ),
+}
 
 
 def meet(cast, plans, day, hhmm, her_place, her_act, seen_keys, shift_start=None):
     """小屋主人在某地點做某事時，同地點的 NPC 事件（已出現過的 key 不再產生）。
 
-    - 她在小賣部、電玩城、湯屋打工（act=work）：這班的客人、路人、同事幫忙，只回傳 t <= hhmm 的。
+    - 她在小賣部、電玩城、湯屋打工（act=work）：這班的客人（鄰居）、同事幫忙，只回傳 t <= hhmm 的。
     - 其他地點：每個跟她同地點的 NPC 區段回傳一件事（t 是 NPC 區段起點）。
     - 到她家：只在她在家且醒著（act != sleep）時。
     """
@@ -388,6 +401,16 @@ def meet(cast, plans, day, hhmm, her_place, her_act, seen_keys, shift_start=None
         return []
     found = []
     host = host_of(cast, her_place, her_act)
+    if her_act in PARTY_LINES:  # 節日聚會：一天一件，來的人都算
+        guests = party_guests(cast, plans, hhmm, her_place, her_act)
+        key = f"{day}|{her_act}"
+        if not guests or key in seen:
+            return []
+        names = "、".join(npc["name"] for npc in cast["npcs"] if npc["id"] in guests)
+        lines = PARTY_LINES[her_act]
+        line = lines[int(_rand(day, her_act) * len(lines))]
+        return [{"key": key, "day": day, "t": hhmm, "place": her_place, "who": sorted(guests), "kind": PARTY, "fish": True,
+                 "text": line.format(guests=names, fish=cast["fish_name"])}]
     if host:  # 去鄰居家串門子：主人一定在，每天每位主人一件
         found.append(_event(cast, day, hhmm, her_place, [host], "fish_guest", (day, host, "fish_guest"),
                             fish=True, key=f"{day}|guest|{host}"))
@@ -404,7 +427,7 @@ def meet(cast, plans, day, hhmm, her_place, her_act, seen_keys, shift_start=None
                 continue
             if her_place == "xjhome":
                 kind = "fish_visit"
-            elif seg["act"] == "work":
+            elif seg["act"] in ("work", "stall"):
                 kind = "fish_clerk"
             else:
                 kind = "fish_chat"
@@ -486,7 +509,7 @@ def roster_text(cast):
 
 def public_codes(cast):
     """公開資料可能出現的全部代碼（給測試與前端白名單用）。"""
-    acts = {act for rows in cast["schedule"].values() for _, act, _ in rows} | set(EXTRA_ACTS)
+    acts = {act for _, act, _ in cast["likes"]} | set(EXTRA_ACTS)
     acts.discard("$visit")
     return {"ids": {npc["id"] for npc in cast["npcs"]}, "places": set(cast["places"]), "acts": acts}
 
@@ -500,10 +523,13 @@ def public_town(cast, plans, hhmm, her_place, her_act=None):
     now = _mins(hhmm)
     npcs = []
     host = host_of(cast, her_place, her_act)
+    guests = party_guests(cast, plans, hhmm, her_place, her_act)
     for npc in cast["npcs"]:
         seg = _seg_at(plans.get(npc["id"], []), now)
         if npc["id"] == host:
             place, act = her_place, "visit"  # 0.7.0：她來串門子，主人在家招待
+        elif npc["id"] in guests:
+            place, act = her_place, "visit"
         elif seg is None:
             place, act = npc["home"], "sleep"
         else:

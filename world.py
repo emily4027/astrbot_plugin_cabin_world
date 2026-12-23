@@ -1,9 +1,11 @@
 """小屋世界的交易流程，與 AstrBot 接線分開。"""
 
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
+from .local_time import local_time
 
 from . import bucket, garden, jobs
-from .economy import FLOWERS, ITEMS, JOBS, candidates, decision_object, pick_error, week_start
+from .economy import (FESTIVAL_BUYS, FLOWERS, ITEMS, JOBS, STALL, candidates, decision_object, pick_error, wanted,
+                      week_start, work_plan)
 from .ledger import day_key
 
 
@@ -64,7 +66,7 @@ class World:
             self._queue(conn, "goal_reached", goal, now)
 
     def tick(self, now, life, plan, today_fish, *, plan_hook):
-        local = datetime.fromtimestamp(now)
+        local = local_time(now)
         day = local.date().isoformat()
         entry = jobs.active_entry(plan, local)
         with self.ledger.connect(write=True) as conn:
@@ -85,11 +87,48 @@ class World:
                         garden.harvest(self.ledger, conn, now, {}, self.ledger.get(conn, f"harvest_offer:{day}", []))
                 jobs.charge_food(self.ledger, conn, self.economy, now, local, entry, life,
                                  phase2=self.phase2_enabled)
+                if life.get("use") in FESTIVAL_BUYS:
+                    self._buy_festival(conn, now, day, FESTIVAL_BUYS[life["use"]])
             goal = self.goal(conn)
             self._track_goal(conn, now, goal)
             if plan_hook and plan.get("day") == day and plan.get("source") == "fallback" and plan.get("items"):
                 self._fallback_buy(conn, now, goal)
             return audit_ok
+
+    def _buy_festival(self, conn, now, day, code):
+        """節日買蛋糕、煙火，一天各一次；錢不夠就鄰居一起出，帳本照樣留一筆。"""
+        price = self.prices[code]
+        if price > self.ledger.balance(conn):
+            self.ledger.post(conn, f"{code}:{day}", now, f"festival_{code}", item=code, note="餘額不足，鄰居一起出錢")
+        else:
+            self.ledger.post(conn, f"{code}:{day}", now, f"festival_{code}", -price, code)
+
+    def _work_caps(self, conn, day, wants, balance):
+        """今天最多幾班、這週幾班、想打工的程度；上限記在 job_cap，結算照這個算。"""
+        daily, weekly, eager = work_plan(self.economy, len(wants), sum(self.prices[code] for code in wants) - balance)
+        told = self.ledger.get(conn, "job_cap") or {}
+        if told.get("day") == day:  # 同一天重排：上限只升不降，早上排好的第二班才不會做白工
+            daily, weekly = max(daily, told["daily"]), max(weekly, told["weekly"])
+        self.ledger.put(conn, "job_cap", dict(day=day, daily=daily, weekly=weekly))
+        return daily, weekly, eager
+
+    def auto_work(self, now):
+        """內建作息今天排幾班：(日期, 班數, 想打工的程度, 能不能擺攤)。一天只決定一次，重開機不變。"""
+        day = day_key(now)
+        with self.ledger.connect(write=True) as conn:
+            told = self.ledger.get(conn, "auto_work") or {}
+            if told.get("day") != day:
+                if told:
+                    self.ledger.put(conn, f"auto_work:{told['day']}", told)
+                told = self.ledger.get(conn, f"auto_work:{day}", {})
+            if not told:
+                jobs.settle_due(self.ledger, conn, self.economy, now)  # 關機時到期的班先結算，才知道這週剩幾班
+                daily, weekly, eager = self._work_caps(conn, day, wanted(*self.ledger.holdings(conn)),
+                                                       self.ledger.balance(conn))
+                told = dict(day=day, shifts=jobs.shifts_left(conn, day, daily, weekly), eager=eager,
+                            stall=jobs.stall_open(conn, self.economy, day))
+                self.ledger.put(conn, "auto_work", told)
+        return day, told["shifts"], told["eager"], told.get("stall", True)
 
     def plan_extension(self, day, now):
         if day != day_key(now):
@@ -103,8 +142,12 @@ class World:
             goal = self.goal(conn, inv, placements)
             balance = self.ledger.balance(conn)
             choices = {}
-            if jobs.within_caps(conn, self.economy, day):
-                choices.update({(place, obj, use): label for use, (place, obj, label) in JOBS.items()})
+            wants = wanted(inv, placements)
+            daily, weekly, eager = self._work_caps(conn, day, wants, balance)
+            left = jobs.shifts_left(conn, day, daily, weekly)
+            stall = jobs.stall_open(conn, self.economy, day)
+            choices.update({(place, obj, use): label for use, (place, obj, label) in JOBS.items()
+                            if (stall if use == STALL else left)})
             for code in placements.values():
                 item = ITEMS[code]
                 if item.activity:
@@ -118,8 +161,7 @@ class World:
             menu = "、".join(f"{ITEMS[code].name}（{code}，{self.prices[code]} 元）" for code in offered)
             goals = "、".join(f"{item.name}（{code}）" for code, item in ITEMS.items()
                              if item.slot and item.slot not in placements and code not in inv)
-            work = ("今天可以打工（use 開頭是 job_ 的選項）：最多排一班、60～120 分鐘，做完才有薪水；想休息也可以不排。"
-                    if any(key[2] in JOBS for key in choices) else "")
+            work = self._work_prompt(left, stall, eager, len(wants))
             prompt = (f"{work}【小屋帳本】存款 {balance} 元。存錢目標：{target}。採買候選：{menu or '無'}。"
                       f"可存的家具：{goals or '無'}。可以不買，也可以不換目標，每週最多換一次。")
             if self.phase2_enabled:
@@ -131,12 +173,28 @@ class World:
                            '{"buy":"代碼或空字串","goal":"家具代碼或空字串","why":"20 字內"}。')
             return {"choices": choices, "prompt": prompt}
 
+    def _work_prompt(self, left, stall, eager, wants):
+        """打工與擺攤的說明：想買的越多，講得越想賺錢。"""
+        text = ""
+        if left:
+            pay = "、".join(f"{JOBS[use][2]} {self.economy['wages'][use]} 元" for use in JOBS if use != STALL)
+            text = f"今天可以打工（use 開頭是 job_ 的選項）。薪水照時數算，一小時：{pay}；一班 60～120 分鐘，做完才有薪水。"
+            text += (f"妳想買的家具還有 {wants} 樣、錢還不夠，今天很想賺錢：排 {'1～2' if left > 1 else left} 班，每班 90～120 分鐘；"
+                     "但別整天都在工作，留兩三段時間做喜歡的事。" if eager == 2
+                     else "還有想買的家具：今天排一班，90～120 分鐘。" if eager
+                     else f"想打工最多排 {left} 班，想休息也可以不排。")
+        if stall:
+            text += ("想的話，沒打工的空檔可以去海邊擺攤（job_stall），不算打工的班數，賣貝殼小物，也把水桶裡的魚照原價賣掉"
+                     f"{'；先釣魚再擺攤賺更多' if self.phase2_enabled else ''}，下雨不能擺。")
+        return text
+
     def _phase2_prompt(self, conn, now, inventory, placements):
         day = day_key(now)
         counts = bucket.counts(conn, day, self.economy)
         fish = "、".join(f"{name}×{count}" for name, count in counts.items())
         water_bucket = (f"水桶裡有：{fish}（sell 賣 {self.economy['free_sell_percent']}% 價，每日最多"
-                        f" {self.economy['free_sell_cap']} 元；keep 帶回魚缸；eat 料理抵點心）。" if fish else "")
+                        f" {self.economy['free_sell_cap']} 元；keep 帶回魚缸；eat 料理抵點心；"
+                        "stall 留到今天擺攤原價賣，今天有排擺攤才選）。" if fish else "")
         mates = len(bucket.tank(conn))
         tank = f"缸友 {mates}/{bucket.capacity(conn, self.economy)}。" if fish or mates else ""
         codes = "、".join(code for code in placements.values() if code in ITEMS)

@@ -1,3 +1,5 @@
+> 以下是原作《小屋世界 Cabin World》的授權說明，照原文保留，只適用本插件裡來自原作的場景、家具與節日擺飾；文中的檔案路徑與連結指原作的 repo。`scenes/` 的公園、小賣部、電玩城、湯屋、餐廳（`park*`、`shop*`、`arcade*`、`onsen*`、`restaurant*`）來自原作，已縮放、裁切、重新組合；其中公園的鯨魚搖搖樂（`park_rider*`）是本專案用 AI 改畫。**海灘底圖 `beach.webp`、攤子 `beach_stall_*.png`、湯屋櫃台 `scenes/onsen_counter*`、三位鄰居的家 `scenes/home_*` 不在此列**，不是 VADS 的作品，是本專案用 AI 生成後調色、去背的圖；釣魚的線、浮標、水桶 `scenes/fishing_*` 也不是，是本專案用程式畫的，跟程式一樣是 MIT。原作的 Naiwa 店員圖沒有使用。**本插件的角色圖也不在此列**，見 `npc/LICENSE-NOTES_npc.md`（CC BY-NC-SA 4.0，不能商用）。
+
 # 许可说明 / Licence notes
 
 作者：**VADS**。本项目开源：代码用 **MIT**，美术、数据和文档用 **CC BY 4.0**。两种许可都允许任何人免费使用、修改、分享，**包括商业用途**，只要注明作者 VADS。正式条款见根目录的 [`LICENSE`](LICENSE)。

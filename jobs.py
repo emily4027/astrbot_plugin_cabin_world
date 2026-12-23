@@ -6,8 +6,9 @@ import math
 import re
 
 from . import bucket
-from .economy import ITEMS, JOBS, shift_pay, week_start
+from .economy import ITEMS, JOBS, STALL, STALL_STEPS, shift_pay, week_start
 from .ledger import pack
+from .local_time import local_stamp
 
 
 def active_entry(plan, local):
@@ -28,19 +29,58 @@ def active_entry(plan, local):
     return None
 
 
-def within_caps(conn, economy, day):
+def _paid(conn, day, use_test):
+    """這天、這週已經領過薪水的班數。"""
     start = week_start(day)
     end = (datetime.fromisoformat(start).date() + timedelta(days=7)).isoformat()
-    daily, weekly = conn.execute("""
+    return conn.execute(f"""
         SELECT COALESCE(SUM(day=?),0), COUNT(*) FROM shifts
-        WHERE day>=? AND day<? AND wage>0
-    """, (day, start, end)).fetchone()
-    return daily < economy["daily_shifts"] and weekly < economy["weekly_shifts"]
+        WHERE day>=? AND day<? AND wage>0 AND use{use_test}?
+    """, (day, start, end, STALL)).fetchone()
+
+
+def shifts_left(conn, day, daily, weekly):
+    """今天還能排幾班有薪水的工（擺攤另外算）。"""
+    today, week = _paid(conn, day, "!=")
+    return max(0, min(daily - today, weekly - week))
+
+
+def stall_open(conn, economy, day):
+    today, week = _paid(conn, day, "=")
+    return today < 1 and week < economy["stall_weekly"]
+
+
+def stall_level(conn):
+    done = conn.execute("SELECT COUNT(*) FROM shifts WHERE use=? AND wage>0", (STALL,)).fetchone()[0]
+    return 1 + sum(done >= step for step in STALL_STEPS)
+
+
+def day_caps(ledger, conn, economy, day):
+    """結算用的上限：照那天排行程時說好的；沒有紀錄（重裝、關機隔日）就用最寬的。"""
+    told = ledger.get(conn, "job_cap") or {}
+    if told.get("day") == day:
+        return told["daily"], told["weekly"]
+    if not economy["daily_shifts"] or not economy["weekly_shifts"]:
+        return 0, 0
+    return (max(economy["daily_shifts"], economy["busy_daily_shifts"]),
+            max(economy["weekly_shifts"], economy["busy_weekly_shifts"]))
 
 
 def _minutes(clock):
     hours, minutes = map(int, clock.split(":"))
     return hours * 60 + minutes
+
+
+def rebase_shifts(ledger, zone):
+    """換區只重算未結算的當地班末，保留班次鍵、實做分鐘和已付薪水。"""
+    with ledger.connect(write=True) as conn:
+        if ledger.get(conn, "shift_zone") == zone:
+            return
+        rows = conn.execute("SELECT key, day, end FROM shifts WHERE wage IS NULL").fetchall()
+        for key, day, end in rows:
+            stamp = local_stamp(datetime.fromisoformat(day).date(), _minutes(end) or 1440)
+            conn.execute("UPDATE shifts SET ends_at=? WHERE key=?", (stamp, key))
+        ledger.put(conn, "shift_zone", zone)
 
 
 def register_shifts(conn, plan, local, min_shift=30):
@@ -67,7 +107,7 @@ def register_shifts(conn, plan, local, min_shift=30):
                                (day, use, end if end != "00:00" else "24:00", start)).fetchone()
         if overlap:
             continue
-        ends_at = (datetime.combine(local.date(), datetime.min.time()) + timedelta(minutes=end_minute)).timestamp()
+        ends_at = local_stamp(local.date(), end_minute)
         conn.execute("""INSERT OR IGNORE INTO shifts(key,day,start,end,ends_at,use,planned,last_minute)
                         VALUES (?,?,?,?,?,?,?,?)""",
                      (f"shift:{day}:{start}:{use}", day, start, end, ends_at, use, planned, 0))
@@ -159,7 +199,11 @@ def settle_due(ledger, conn, economy, now):
                           (now,)).fetchall()
     for shift in shifts:
         key, use = shift["key"], shift["use"]
-        if within_caps(conn, economy, shift["day"]):
+        if use == STALL:
+            allowed = stall_open(conn, economy, shift["day"])
+        else:
+            allowed = shifts_left(conn, shift["day"], *day_caps(ledger, conn, economy, shift["day"])) > 0
+        if allowed:
             fish = [name for row in conn.execute("SELECT fish FROM catches WHERE shift_key=? AND disposition='sell'",
                                                 (key,)) for name in json.loads(row[0])]
             wage, result = shift_pay(economy, key, use, shift["planned"], shift["worked"], fish)
@@ -167,3 +211,5 @@ def settle_due(ledger, conn, economy, now):
             wage, result = 0, "unpaid_cap"
         ledger.post(conn, key, now, "shift" if result != "unpaid_cap" else result, wage, use, result)
         conn.execute("UPDATE shifts SET wage=?, result=? WHERE key=?", (wage, result, key))
+        if use == STALL and wage > 0:
+            bucket.sell_at_stall(ledger, conn, now, economy, shift["day"], max(0, economy["stall_cap"] - wage))

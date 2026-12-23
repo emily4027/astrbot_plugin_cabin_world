@@ -1,6 +1,7 @@
 """小魚和窗邊花的主狀態。生活插件的 fish.py／plant.py 供獨立運作時退回。"""
 
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
+from .local_time import local_time, local_stamp
 from math import isfinite
 
 from .ledger import day_key
@@ -15,8 +16,8 @@ _RATE_KEY = "pet_fish_hunger_per_hour"
 
 
 def _midnight(t, offset):
-    day = datetime.fromtimestamp(t).date() + timedelta(days=offset)
-    return datetime.combine(day, datetime.min.time()).timestamp()
+    day = local_time(t).date() + timedelta(days=offset)
+    return local_stamp(day)
 
 
 def _hunger_rate(value):
@@ -55,7 +56,7 @@ def fish_feed(state, now):
 def _last_fed_text(fed_at, date):
     if fed_at is None:
         return "還沒餵過"
-    fed = datetime.fromtimestamp(fed_at)
+    fed = local_time(fed_at)
     days = (date - fed.date()).days
     if days <= 0:
         part = ("凌晨", "早上", "下午", "晚上")[fed.hour // 6]
@@ -67,8 +68,8 @@ def _last_fed_text(fed_at, date):
 
 def fish_status(state, now, hunger_per_hour=HUNGER_PER_HOUR):
     current = fish_advance(state, now, hunger_per_hour)
-    today = datetime.fromtimestamp(now).date()
-    age = (today - datetime.fromtimestamp(current["born"]).date()).days
+    today = local_time(now).date()
+    age = (today - local_time(current["born"]).date()).days
     return dict(name=current["name"], age_days=max(0, age), size_cm=current["size_cm"], satiety=current["satiety"],
                 hungry=current["satiety"] < 30, fed_at=current["fed_at"],
                 last_fed_text=_last_fed_text(current["fed_at"], today), born=current["born"],
@@ -124,7 +125,7 @@ def read(ledger, kind):
 def _validate_time(now):
     if type(now) not in (int, float):
         raise ValueError("寵物時間格式錯誤")
-    datetime.fromtimestamp(now)
+    local_time(now)
 
 
 def import_states(ledger, fish_state, plant_state):

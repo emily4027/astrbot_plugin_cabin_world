@@ -1,7 +1,8 @@
 """小屋世界唯一帳本。呼叫端以同一交易完成關聯寫入。"""
 
 from contextlib import closing, contextmanager
-from datetime import datetime, timedelta
+from datetime import date, timedelta
+from .local_time import local_time
 import json
 import sqlite3
 
@@ -49,7 +50,7 @@ CREATE TABLE IF NOT EXISTS audit (
 
 
 def day_key(now):
-    return datetime.fromtimestamp(now).date().isoformat()
+    return local_time(now).date().isoformat()
 
 
 def pack(value):
@@ -96,8 +97,12 @@ class Ledger:
             return False
         if amount < 0 and self.balance(conn) + amount < 0:
             raise ValueError("餘額不足")
+        day = day_key(now)
         conn.execute("INSERT INTO ledger(key,t,day,kind,amount,item,note) VALUES (?,?,?,?,?,?,?)",
-                     (key, now, day_key(now), kind, amount, item, note))
+                     (key, now, day, kind, amount, item, note))
+        # 換區回到已結帳的日期時，依序重算受影響的日結，不動原始交易。
+        for row in conn.execute("SELECT day FROM audit WHERE day>=? ORDER BY day", (day,)).fetchall():
+            self._audit(conn, now, row[0])
         return True
 
     def reject(self, conn, now, field, reason):
@@ -121,7 +126,7 @@ class Ledger:
             conn.execute("INSERT INTO placements VALUES (?, ?)", (slot, code))
 
     def audit_due(self, conn, now):
-        local = datetime.fromtimestamp(now)
+        local = local_time(now)
         if local.hour == 0 and local.minute < 5:
             return None
         day = (local.date() - timedelta(days=1)).isoformat()
@@ -129,7 +134,11 @@ class Ledger:
             return None
         if self.entry(conn, "open")["day"] > day:
             return None
-        prior = (local.date() - timedelta(days=2)).isoformat()
+        return self._audit(conn, now, day)
+
+    @staticmethod
+    def _audit(conn, now, day):
+        prior = (date.fromisoformat(day) - timedelta(days=1)).isoformat()
         previous = conn.execute("SELECT closing FROM audit WHERE day=?", (prior,)).fetchone()
         actual_opening = conn.execute("SELECT COALESCE(SUM(amount),0) FROM ledger WHERE day < ?",
                                       (day,)).fetchone()[0]
@@ -145,6 +154,6 @@ class Ledger:
                   FROM ledger WHERE day <= ?)
         """, (day,)).fetchone()
         ok = opening == actual_opening and opening + income - spending == closing and minimum >= 0
-        conn.execute("INSERT INTO audit VALUES (?,?,?,?,?,?,?,?)",
+        conn.execute("INSERT OR REPLACE INTO audit VALUES (?,?,?,?,?,?,?,?)",
                      (day, now, opening, income, spending, closing, minimum, ok))
         return ok

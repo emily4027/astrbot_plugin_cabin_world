@@ -1,6 +1,6 @@
 {
   "enabled": {
-    "description": "啟用小屋世界",
+    "description": "啟用肥魚谷物語",
     "type": "bool",
     "default": true
   },
@@ -15,6 +15,12 @@
     "type": "string",
     "default": "泡泡",
     "hint": "魚缸裡養的那條。只在內建作息、llm 模式自動取名時用，已經有名字就不改。"
+  },
+  "home_place": {
+    "description": "所在地",
+    "type": "string",
+    "default": "",
+    "hint": "填城市（東京）、城市,國家（高雄,台灣）或緯度,經度。留空不連網，沿用電腦時間。不用 IP 自動定位。builtin、llm 模式填寫後會把城市名或座標送到 Open-Meteo（免費、免金鑰、限非商用）。plugin 模式忽略此設定。"
   },
   "life_source_mode": {
     "description": "生活來源",
@@ -66,14 +72,30 @@
       "feed_fish",
       "job_shop",
       "job_arcade",
-      "job_onsen"
+      "job_onsen",
+      "watch_sea",
+      "job_stall"
     ],
-    "hint": "填活動代碼：idle、nap、meal、fish、feed_fish、water_plant、shower、soak、read_comic、practice_song、diary、walk、swim、watch_fish、play_game、garden_water；打工用 job_shop、job_arcade、job_onsen、job_fishing（一天最多排一班）。三餐與睡覺是固定的。"
+    "hint": "填活動代碼：idle、nap、meal、fish、feed_fish、water_plant、shower、soak、read_comic、practice_song、diary、walk、swim、watch_fish、play_game、garden_water、watch_sea；打工用 job_shop、job_arcade、job_onsen、job_fishing、job_stall（一天最多排一班）。三餐與睡覺是固定的。"
   },
   "builtin_job_chance": {
     "description": "內建作息：當天排打工的機率（％）",
     "type": "int",
-    "default": 50
+    "default": 50,
+    "hint": "還有家具想買時會自動提高，想買的多就一天排兩班；填 0 就完全不打工。"
+  },
+  "festivals": {
+    "description": "節日表：當天多排應景的活動，小屋跟著布置；可以提早慢慢布置，過幾天她自己收",
+    "type": "list",
+    "items": {
+      "type": "string"
+    },
+    "hint": "生活來源選 builtin 或 llm 才用；接了別的生活插件就照那個插件。一行一個：日期｜名稱｜擺飾｜時間 活動、時間 活動。日期寫 月/日（每年）或 年/月/日（只有那天，農曆節日用）。擺飾可用：聖誕樹、煙火（跨年）、日出（元旦）、生日蛋糕、星星吊飾、紅燈籠、兔子燈籠、柳枝、端午粽、喜鵲、月亮、菊花，也可以留空。節日專用的活動：布置家裡、買蛋糕、買煙火、拆禮物、看新年第一天的海、收拾家裡；要開著小鎮才有：跟鄰居一起慶祝、跟鄰居一起倒數看煙火（時間寫睡前，例如 22:30）、跟鄰居一起吹蠟燭。平常的活動也能填：泡湯、看漫畫、練唱、散步、去海邊看海等。生日例：3/14｜生日｜生日蛋糕｜10:30 買蛋糕、15:00 拆禮物、19:30 跟鄰居一起吹蠟燭。最後可以再加一格「前 5 天、後 2 天」：前幾天先布置一點，剩兩天再多一點，過了幾天她自己收；沒寫就只有當天。全部刪掉就是關閉。",
+    "default": [
+      "12/25｜聖誕節｜聖誕樹｜10:00 布置家裡、15:00 買蛋糕、19:30 跟鄰居一起慶祝、21:10 拆禮物｜前 5 天、後 2 天",
+      "12/31｜跨年夜｜煙火｜16:00 買煙火、20:00 泡湯、22:30 跟鄰居一起倒數看煙火｜前 2 天",
+      "1/1｜元旦｜日出｜10:30 看新年第一天的海、16:00 去 GPT 娘家串門子｜後 2 天"
+    ]
   },
   "announce_min_interval_min": {
     "description": "公告冷卻（分鐘）",
@@ -103,6 +125,24 @@
     "type": "bool",
     "default": true
   },
+  "now_inject_enabled": {
+    "description": "問她「你在哪」「你在幹嘛」時，告訴模型她現在真的在哪、在做什麼",
+    "type": "bool",
+    "default": true,
+    "hint": "不花模型費用，只在問到時附一小段。生活來源插件自己已經會附近況的，關掉這個免得重複。"
+  },
+  "now_picture_enabled": {
+    "description": "這樣問她時，回完話再貼一張圖",
+    "type": "bool",
+    "default": true,
+    "hint": "貼她在的地方：在家貼小屋、出門貼那裡的實景（沒有場景圖的地方貼小鎮地圖）；也聽得懂「我想看看你的小屋」。只有叫到她（提到名字、@ 她、回覆她或私訊）才會貼，也要打開 visit_enabled。"
+  },
+  "now_picture_cooldown_min": {
+    "description": "聊天貼圖冷卻（分鐘）",
+    "type": "int",
+    "default": 10,
+    "hint": "同一個聊天室至少隔這麼久才再貼一次；冷卻中只用文字回答。打指令不受影響。"
+  },
   "visit_enabled": {
     "description": "啟用 /參觀 與 /鎮上",
     "type": "bool",
@@ -120,14 +160,14 @@
   },
   "economy": {
     "description": "小屋經濟 JSON",
-    "hint": "金額、工作額度與門檻皆用非負整數。可只覆寫需要調整的欄位。",
+    "hint": "金額、工作額度與門檻皆用非負整數。可只覆寫需要調整的欄位。wages 是一小時多少錢；還想買的家具達 busy_wants 樣時，打工上限從 daily_shifts、weekly_shifts 放寬到 busy_ 那兩個。",
     "type": "string",
-    "default": "{\"opening\":20,\"free_sell_percent\":50,\"free_sell_cap\":8,\"tank_capacity\":3,\"bucket_days\":1,\"garden_dry_per_hour\":2,\"allowance\":5,\"daily_shifts\":1,\"weekly_shifts\":4,\"full_percent\":80,\"half_percent\":40,\"min_shift\":30,\"wage_jitter\":1,\"fishing_cap\":14,\"fallback_days\":3,\"prices\":{\"water\":0,\"oolong\":2,\"lemontea\":2,\"soda\":2,\"milk\":2,\"melonbar\":1,\"gummy\":2,\"fishcookie\":2,\"bread\":3,\"choco\":3,\"flower_seeds\":4,\"seed_cosmos\":3,\"seed_sunflower\":4,\"seed_hydrangea\":5,\"comic\":6,\"aquarium_plants\":8,\"star_stickers\":3,\"desk_lamp\":30,\"rug\":35,\"painting\":30,\"reading_chair\":45,\"display_shelf\":60,\"plant_stand\":40,\"star_lamp\":50,\"water_dispenser\":20},\"wages\":{\"job_shop\":10,\"job_arcade\":10,\"job_onsen\":9,\"job_fishing\":4},\"fish_prices\":{\"小鯽魚\":2,\"溪哥\":3,\"吳郭魚\":3,\"鯉魚\":5,\"大鯉魚\":10,\"舊鞋子\":0}}"
+    "default": "{\"opening\":20,\"free_sell_percent\":50,\"free_sell_cap\":8,\"tank_capacity\":3,\"bucket_days\":1,\"garden_dry_per_hour\":2,\"allowance\":5,\"daily_shifts\":1,\"weekly_shifts\":4,\"busy_wants\":4,\"busy_daily_shifts\":2,\"busy_weekly_shifts\":7,\"stall_weekly\":4,\"full_percent\":80,\"half_percent\":40,\"min_shift\":30,\"wage_jitter\":1,\"fishing_cap\":20,\"stall_cap\":20,\"fallback_days\":3,\"prices\":{\"water\":0,\"oolong\":2,\"lemontea\":2,\"soda\":2,\"milk\":2,\"melonbar\":1,\"gummy\":2,\"fishcookie\":2,\"bread\":3,\"choco\":3,\"flower_seeds\":4,\"seed_cosmos\":3,\"seed_sunflower\":4,\"seed_hydrangea\":5,\"comic\":6,\"aquarium_plants\":8,\"star_stickers\":3,\"cake\":5,\"fireworks\":4,\"desk_lamp\":30,\"rug\":35,\"painting\":30,\"reading_chair\":45,\"display_shelf\":60,\"plant_stand\":40,\"star_lamp\":50,\"water_dispenser\":20},\"wages\":{\"job_shop\":10,\"job_arcade\":10,\"job_onsen\":9,\"job_fishing\":4,\"job_stall\":4},\"fish_prices\":{\"小鯽魚\":2,\"溪哥\":3,\"吳郭魚\":3,\"鯉魚\":5,\"大鯉魚\":10,\"舊鞋子\":0}}"
   },
   "announce_umo": {
     "description": "主動宣布的群組 UMO",
     "type": "string",
-    "hint": "要宣布買到家具、存夠錢的 Discord 群組，格式「機器人名:GroupMessage:頻道ID」（在該頻道打 /sid 可查）。留空就不主動宣布。",
+    "hint": "要宣布買到家具、存夠錢的群組（任何平台），格式「機器人名:GroupMessage:頻道ID」（在該頻道打 /sid 可查）。留空就不主動宣布。",
     "default": ""
   },
   "visit_cooldown_sec": {
@@ -169,6 +209,7 @@
       "魚缸",
       "養魚",
       "賣魚",
+      "擺攤",
       "水桶",
       "帳本",
       "飲水機"

@@ -3,21 +3,24 @@
 from math import isfinite
 
 from . import bucket, garden
-from .economy import FLOWERS, ITEMS, JOBS, SLOTS
+from .economy import FESTIVAL_CHOICES, FLOWERS, ITEMS, JOBS, SLOTS
 from .ledger import day_key
+from .zh import same
 
 
-VERSION = "0.10.0"
+VERSION = "1.0.0"
 # 單字（錢、買、擺、花、目標）太寬，「花時間」「買不到」都會中，改用兩字以上的詞
 KEYWORDS = ("存款", "存錢", "零用", "花錢", "買東西", "薪水", "多少錢", "有錢", "沒錢", "賺錢", "想買", "要買", "買了", "買什麼", "買到",
             "家具", "房間", "小屋", "佈置", "布置", "擺設", "存到", "打工", "上班", "花圃", "種花", "種子", "魚缸",
-            "養魚", "賣魚", "水桶", "帳本", "飲水機")
+            "養魚", "賣魚", "擺攤", "水桶", "帳本", "飲水機")
 ACTIVITIES = {
     "idle": "在家發呆", "nap": "午睡", "meal": "吃飯", "fish": "釣魚", "feed_fish": "餵魚",
     "water_plant": "澆花", "shower": "洗澡", "soak": "泡湯", "read_comic": "看漫畫",
     "practice_song": "練唱", "diary": "寫日記", "walk": "散步", "swim": "游泳",
     "watch_fish": "看魚", "play_game": "玩遊戲", "garden_water": "到前院澆花", "visit": "去鄰居家串門子",
+    "watch_sea": "去海邊看海", "play_sand": "在沙灘畫小鯨魚", "listen_waves": "在沙灘聽海浪",
     **{use: label for use, (_, _, label) in JOBS.items()},
+    **{key[2]: label for key, label in FESTIVAL_CHOICES.items()},
     **dict(item.activity for item in ITEMS.values() if item.activity),
 }
 
@@ -25,15 +28,16 @@ ACTIVITIES = {
 # 公開頁只用來決定角色站哪裡；其他 use 一律給空字串
 PUBLIC_USES = {"lamp_read", "chair_read", "arrange_shelf", "tend_plants", "stargaze_lamp", "watch_fish", "feed_fish",
                "browse", "idle", "garden_water", "diary", "practice_song", "browse_book", "read_comic", "play_game",
-               "meal", "drink", "snack", "nap"}
+               "meal", "drink", "snack", "nap",
+               "decorate", "open_gifts", "tidy_up", "watch_sea", "new_year_sea", "party", "countdown", "blow_candles"}
 
 
 ROOM_BASICS = "房間有床、書桌、魚缸和窗。"  # 帳本摘要裡房間固定家具那句；設定 room_basics 可改
 
 
 def chat_matches(text, words=None):
-    """words：設定 chat_keywords（空＝內建 KEYWORDS）。"""
-    return isinstance(text, str) and any(word in text for word in (words or KEYWORDS))
+    """words：設定 chat_keywords（空＝內建 KEYWORDS）；繁體、簡體都算。"""
+    return isinstance(text, str) and any(same(word) in same(text) for word in (words or KEYWORDS))
 
 
 def public_room(world, now, life, asleep):
@@ -45,7 +49,7 @@ def public_room(world, now, life, asleep):
     where = "home"
     if not asleep and use in JOBS:
         where = "work"
-    elif not asleep and life.get("place") not in {None, "", "xjhome"}:
+    elif not asleep and (life.get("place") not in {None, "", "xjhome"} or (use == "fish" and life.get("object") == "xj_beach")):
         where = "out"
     doing = "睡覺" if asleep else ACTIVITIES.get(use, "在家休息" if where == "home" else "在外走走")
     code = life.get("object")
@@ -69,6 +73,9 @@ def public_room(world, now, life, asleep):
                 if world.phase2_enabled:
                     row["pos"] = world.ledger.get(conn, f"position:{code}", 0)
                 slots.append(row)
+    weather = life.get("weather")
+    if isinstance(weather, dict) and weather.get("word") in ("晴", "多雲", "霧", "雨", "雷雨", "雪"):
+        extra["weather"] = weather["word"]
     target = world.prices[goal] if goal else 0
     progress = min(100, max(balance * 100 // target, 0)) if target else int(bool(goal)) * 100
     # 公開只給 25% 一級的粗進度，免得從百分比反推出存款

@@ -6,11 +6,13 @@
 - town_prev：{day, npc_events, known}，換日前的那一天（給「昨天」的見聞與結算用）
 """
 
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
+from .local_time import local_time
 import time
 
 from . import town
 from .economy import JOBS
+from .zh import same
 
 DEFAULT_KEYWORDS = ("GPT娘", "Gemini娘", "Claude娘", "鄰居", "鎮上", "小鎮", "客人", "店裡")
 # 只講名字（「GPT他們現在在幹嘛」）時，句子裡要同時有這些把她當人講的詞才算問鄰居
@@ -41,7 +43,9 @@ def locate(life):
     asleep = life.get("asleep")
     if not isinstance(asleep, bool):
         asleep = life.get("doing") == "睡覺"
-    if use in JOBS:
+    if use == "countdown" or life.get("object") == "xj_beach":  # 生活資料把海邊算在家裡，小鎮有自己的海灘
+        place, act = "beach", "work" if use in JOBS else use or "idle"
+    elif use in JOBS:
         place, act = JOBS[use][0], "work"
     else:
         place = life.get("place")
@@ -50,21 +54,25 @@ def locate(life):
     return place, "sleep" if asleep else act
 
 
+def _squeeze(text):
+    return same("".join(str(text).split()).lower())
+
+
 def matches(text, keywords=None, names=()):
-    """去空白、不分大小寫後比對關鍵字。單獨的「GPT」「Claude」不在預設詞裡，不會觸發；
+    """去空白、不分大小寫與繁簡後比對關鍵字。單獨的「GPT」「Claude」不在預設詞裡，不會觸發；
     names（鄰居名字）要跟 PERSON_CUES 同句才觸發。"""
     if not isinstance(text, str):
         return False
-    squeezed = "".join(text.split()).lower()
-    words = ["".join(str(w).split()).lower() for w in (keywords or DEFAULT_KEYWORDS)]
+    squeezed = _squeeze(text)
+    words = [_squeeze(w) for w in (keywords or DEFAULT_KEYWORDS)]
     if any(w and w in squeezed for w in words):
         return True
-    short = ["".join(str(n).split()).lower().removesuffix("娘") for n in names]
-    return any(n and n in squeezed for n in short) and any(c in squeezed for c in PERSON_CUES)
+    short = [_squeeze(n).removesuffix("娘") for n in names]
+    return any(n and n in squeezed for n in short) and any(_squeeze(c) in squeezed for c in PERSON_CUES)
 
 
 def _local(now):
-    moment = datetime.fromtimestamp(now)
+    moment = local_time(now)
     return moment.date().isoformat(), f"{moment.hour:02d}:{moment.minute:02d}"
 
 
@@ -217,6 +225,8 @@ class TownRuntime:
         """0.7.0 串門子：她在鄰居家時主人被留在家招待，主人在這段時間排在別處的事件作廢
         （不轉述、不目擊、不算交情）。回傳 state 有沒有改。"""
         host = town.host_of(self.cast, place, act)
+        away = [host] if host else town.party_guests(self.cast, state["plans"], hhmm, place, act)  # 被留住的鄰居
+        host = host or (town.PARTY if away else None)
         guest = state.get("guest")
         if not host:
             if guest is None:
@@ -229,7 +239,7 @@ class TownRuntime:
             dirty = True
         since, now_min = town._mins(guest["since"]), town._mins(hhmm)
         keep = [event for event in state["npc_events"]
-                if not (host in event["who"] and event["place"] != place
+                if not (set(away) & set(event["who"]) and event["place"] != place
                         and since <= town._mins(event["t"]) <= now_min)]
         if len(keep) != len(state["npc_events"]):
             state["npc_events"] = keep

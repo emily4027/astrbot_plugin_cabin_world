@@ -1,0 +1,315 @@
+{
+  "_說明": "她去的地方與鄰居的擺位（單位是場景的 size），對照網站 scenes.js 與 scenes.json。her_poses、npc 是每個姿勢的 [檔名,] 寬, 高, 錨點 x, y；鄰居圖檔是 npc/<id>_<姿勢>_0.png；standing 是腳下有影子的姿勢。home_guests 是鄰居來家裡的站位（腳底），前三個照網站，後面是備用（前面的被家具擋住時才用）；節日的站位在 manifest.json 的 festival.guests。",
+  "_場景": "scenes 的 key 是地點代碼，加場景只要加一塊。spots 是各組位置 [x, 腳底或坐點 y, 深度, 裁切線 y]，後兩格可省；一個位置只給一人，組用完換 stand。her、npcs 是活動對應的 [位置組, 姿勢]，沒列到的用 default、npc_default。tasks 是打工分工 [位置組, 她的姿勢, 鄰居的姿勢]，第一個是顧櫃台，每 30 分鐘輪一種。front 是前景圖層 [檔名, x, y, 寬, 高, 深度]，group_front 是她站那一組時才多疊的（釣魚的線、浮標、水桶也在這裡；線的左上角要對準竿尖，搬動 pier、surf 時一起搬）。credit 是右下角署名（沒寫就用 manifest.json 的），zoom 是整張放大幾倍輸出，people_scale 是人放大幾倍。host、bed 是屋主與床 [枕頭中心 x, y, 被子上緣 y]。stalls 是擺攤 1～3 級的 [檔名, 左上角離人的 x, y, 寬, 高]；effects 是做那件事才有的效果，fireworks 是 [檔名, x, y, 寬, 高]。",
+  "npc": {
+    "gpt": {"stand": [53.2, 78.0, 26.6, 78.0], "play_back": [54.5, 73.1, 27.3, 73.1], "walk": [52.1, 78.5, 26.0, 78.5], "sit_eat": [57.0, 72.3, 28.5, 57.8], "sit_read": [57.0, 72.3, 28.5, 57.8], "sit_tea": [57.0, 72.3, 28.5, 57.8], "soak": [64.9, 60.0, 32.5, 60.0], "yukata_stand": [53.2, 78.0, 26.6, 78.0], "sweep": [73.0, 81.7, 38.4, 78.0], "sleep": [53.2, 78.0, 26.6, 78.0]},
+    "gemini": {"stand": [52.4, 78.0, 26.2, 78.0], "play_back": [53.7, 74.1, 26.9, 74.1], "walk": [51.0, 79.1, 25.5, 79.1], "sit_eat": [57.3, 72.5, 28.7, 58.0], "sit_read": [57.3, 72.5, 28.7, 58.0], "sit_tea": [57.3, 72.5, 28.7, 58.0], "soak": [64.5, 63.9, 32.2, 63.9], "yukata_stand": [52.4, 78.0, 26.2, 78.0], "sweep": [68.9, 80.1, 39.5, 78.0], "sleep": [52.4, 78.0, 26.2, 78.0]},
+    "claude": {"stand": [51.7, 78.0, 25.9, 78.0], "play_back": [52.8, 72.1, 26.4, 72.1], "walk": [49.9, 76.4, 24.9, 76.4], "sit_eat": [54.4, 70.2, 27.2, 56.2], "sit_read": [54.4, 70.2, 27.2, 56.2], "sit_tea": [54.4, 70.2, 27.2, 56.2], "soak": [60.3, 56.8, 30.2, 56.8], "yukata_stand": [51.7, 78.0, 25.9, 78.0], "sweep": [71.9, 79.5, 37.9, 78.0], "sleep": [51.7, 78.0, 25.9, 78.0]}
+  },
+  "her_poses": {
+    "stand": ["pose_stand_front.png", 49.2, 78.0, 24.6, 78.0],
+    "back": ["pose_stand_back.png", 49.0, 77.7, 24.5, 77.7],
+    "right": ["pose_look_right.png", 60.3, 78.3, 30.1, 78.3],
+    "sit": ["pose_sit_front.png", 52.3, 72.3, 26.1, 57.9],
+    "eat": ["pose_eat.png", 54.2, 72.3, 25.7, 57.9],
+    "tea": ["pose_tea.png", 54.2, 72.3, 25.7, 57.9],
+    "ride": ["pose_ride.png", 54.7, 75.8, 27.4, 54.6],
+    "soak": ["pose_soak.png", 64.7, 58.8, 32.5, 58.8],
+    "yukata": ["pose_yukata.png", 53.4, 76.6, 25.3, 76.6],
+    "sweep": ["pose_sweep.png", 59.9, 79.9, 32.2, 79.9],
+    "fish_side": ["pose_fish_side.png", 112.2, 82.5, 56.1, 82.5],
+    "fish_back": ["pose_fish_back.png", 100, 92.1, 50, 92.1],
+    "walk": ["pose_walk.png", 51.7, 79.6, 25.5, 79.6]
+  },
+  "standing": ["stand", "back", "right", "play_back", "walk", "yukata", "yukata_stand", "sweep", "fish_side", "fish_back"],
+  "home_guests": [[490, 505], [580, 478], [290, 525], [850, 420], [540, 430], [200, 455], [240, 455]],
+  "scenes": {
+    "beach": {
+      "size": [960, 640],
+      "background": "beach.webp",
+      "credit": "場景：AI 生成｜角色：ZipZipPipe、上善無形（CC BY-NC-SA 4.0）",
+      "front": [],
+      "spots": {
+        "sea": [[480, 372]],
+        "surf": [[505, 300]],
+        "guest": [[390, 386], [570, 386], [655, 372]],
+        "draw": [[400, 470]],
+        "log": [[862, 306, 340]],
+        "work": [[250, 424], [700, 430], [475, 470]],
+        "stand": [[340, 345], [612, 385], [820, 400], [370, 505]]
+      },
+      "her": {"work": ["work", "stand"], "watch_sea": ["sea", "back"], "fish": ["surf", "fish_back"], "new_year_sea": ["sea", "back"], "countdown": ["sea", "back"], "listen_waves": ["log", "sit"], "play_sand": ["draw", "stand"]},
+      "default": ["stand", "stand"],
+      "npcs": {"visit": ["guest", "play_back"], "walk": ["stand", "walk"], "stall": ["work", "stand"]},
+      "stalls": [
+        ["beach_stall_1.png", -75, -32, 150, 59.9],
+        ["beach_stall_2.png", -73, -97, 170, 125.5],
+        ["beach_stall_3.png", -75, -118, 150, 146]
+      ],
+      "group_front": {"surf": [["scenes/fishing_line_sea.png", 533.3, 210.0, 94.2, 41.3, 301]]},
+      "stall_depth": 28,
+      "npc_stalls": {"gpt": 1, "gemini": 3, "claude": 2},
+      "effects": {
+        "new_year_sea": {"sunrise": [300, 140]},
+        "play_sand": {"sand_whale": [470, 478]},
+        "countdown": {"night_sky": 140, "fireworks": [["festival_firework_1.png", 96, 8, 104, 104], ["festival_firework_0.png", 236, -4, 128, 128], ["festival_firework_2.png", 398, 14, 100, 100], ["festival_firework_0.png", 520, -8, 136, 136], ["festival_firework_1.png", 668, 12, 96, 96]]}
+      },
+      "npc_default": ["stand", "stand"]
+    },
+    "park": {
+      "size": [960, 640],
+      "background": "scenes/park.webp",
+      "credit": "場景：Cabin World by VADS（CC BY 4.0），鯨魚搖搖樂用 AI 改畫｜角色：ZipZipPipe、上善無形（CC BY-NC-SA 4.0）",
+      "front": [
+        ["scenes/park_bench.webp", 180, 45, 87.5, 61, 106.25],
+        ["scenes/park_carousel.webp", 587, 114, 123.5, 109.5, 206.875],
+        ["scenes/park_swing.webp", 227, 133, 100, 88.5, 218.75],
+        ["scenes/park_slide.webp", 393, 116, 119, 102.5, 218.75],
+        ["scenes/park_lamp-east.webp", 698, 300, 14, 44, 344],
+        ["scenes/park_lamp-east.webp", 398, 350, 14, 44, 394],
+        ["scenes/park_seesaw.webp", 125.5, 475, 112.5, 35.5, 501.25],
+        ["scenes/park_rider.webp", 275, 442.5, 78, 70, 510]
+      ],
+      "spots": {
+        "bench": [[224, 96, 110]],
+        "swing": [[277, 204, 225]],
+        "rider": [[320, 462, 515]],
+        "shade": [[118, 214]],
+        "walk": [[300, 350], [700, 375], [462, 520], [140, 350]],
+        "play": [[452, 240], [649, 245], [277, 245]],
+        "bank": [[848, 384], [760, 560]],
+        "pier": [[848, 384]],
+        "pier_job": [[848, 384]],
+        "flowers": [[470, 330]],
+        "read": [[118, 214], [385, 445], [640, 500]],
+        "stand": [[277, 245], [452, 240], [649, 245], [200, 520]]
+      },
+      "her": {"walk": ["walk", "walk"], "fish": ["pier", "fish_side"], "work": ["pier_job", "fish_side"], "skip_stones": ["bank", "right"], "feed_ducks": ["bank", "right"], "watch_butterfly": ["flowers", "stand"], "watch_clouds": ["bench", "sit"], "sit_bench": ["bench", "sit"], "shade": ["shade", "sit"], "swing": ["swing", "sit"], "rock": ["rider", "ride"]},
+      "default": ["stand", "stand"],
+      "npcs": {"walk": ["walk", "walk"], "read": ["read", "sit_read"], "rest": ["bench", "sit_read"], "play": ["play", "stand"]},
+      "npc_default": ["stand", "stand"],
+      "group_front": {
+        "rider": [["scenes/park_rider_grip.webp", 285, 442.5, 26, 8.67, 516]],
+        "pier": [["scenes/fishing_line_park.png", 873.4, 308.4, 42.3, 69.8, 385]],
+        "pier_job": [["scenes/fishing_line_park.png", 873.4, 308.4, 42.3, 69.8, 385], ["scenes/fishing_bucket.png", 803, 364, 19, 23.3, 387]]
+      }
+    },
+    "shop": {
+      "size": [640, 427],
+      "background": "scenes/shop.webp",
+      "zoom": 1.5,
+      "front": [
+        ["scenes/shop_shop-light.webp", 313, 68, 24, 12, 78],
+        ["scenes/shop_hot-cabinet.webp", 359, 86.5, 46.5, 94, 184],
+        ["scenes/shop_snack-shelf.webp", 40, 107, 84.5, 77, 184.375],
+        ["scenes/shop_food-shelf.webp", 128, 108, 84.5, 76, 184.375],
+        ["scenes/shop_daily-shelf.webp", 215, 109, 84.5, 75.5, 184.375],
+        ["scenes/shop_drink-fridge.webp", 408, 88, 50, 96.5, 184.375],
+        ["scenes/shop_drink-fridge.webp", 463, 88, 50, 96.5, 184.375],
+        ["scenes/shop_food-shelf.webp", 59, 196, 84.5, 76, 271.875],
+        ["scenes/shop_snack-island.webp", 147, 195, 84.5, 77, 271.875],
+        ["scenes/shop_daily-island.webp", 364, 196, 84.5, 75.5, 271.875],
+        ["scenes/shop_snack-island.webp", 452, 195, 84.5, 77, 271.875],
+        ["scenes/shop_bread-shelf.webp", 256, 199, 84.5, 73.5, 272],
+        ["scenes/shop_long-bench.webp", 569, 158, 29, 125, 283],
+        ["scenes/shop_produce.webp", 53, 300, 75, 53, 353.125],
+        ["scenes/shop_sale-island.webp", 134, 301, 75, 52, 353.125],
+        ["scenes/shop_magazines.webp", 227, 315, 40.5, 38, 353.125],
+        ["scenes/shop_freezer.webp", 370, 301, 62.5, 52, 353.125],
+        ["scenes/shop_counter-extension.webp", 450, 301, 81.5, 52, 353.125],
+        ["scenes/shop_counter-extension.webp", 531, 301, 81.5, 52, 353.125],
+        ["scenes/shop_register.webp", 562, 299, 20, 15, 353.75],
+        ["scenes/shop_shopping-bag.webp", 477, 296, 15.5, 18.5, 353.75],
+        ["scenes/shop_baskets.webp", 414, 348, 27.5, 33, 381.25]
+      ],
+      "spots": {
+        "work": [[548, 314], [488, 330]],
+        "fridge": [[433, 192], [488, 192]],
+        "restock": [[298, 290], [170, 192]],
+        "fridge_stock": [[488, 192]],
+        "sweep": [[215, 296], [470, 296]],
+        "stand": [[120, 292], [365, 292], [320, 345], [100, 380]]
+      },
+      "her": {},
+      "default": ["stand", "stand"],
+      "npcs": {"buy_drink": ["fridge", "play_back"]},
+      "npc_default": ["stand", "stand"],
+      "tasks": [
+        ["work", "stand", "stand"],
+        ["restock", "back", "play_back"],
+        ["sweep", "sweep", "sweep"],
+        ["fridge_stock", "back", "play_back"]
+      ]
+    },
+    "arcade": {
+      "size": [1056, 768],
+      "background": "scenes/arcade.webp",
+      "people_scale": 1.35,
+      "front": [
+        ["scenes/arcade_chess-far-seat.webp", 800, 182, 32, 42, 224],
+        ["scenes/arcade_chess-far-seat.webp", 928, 182, 32, 42, 224],
+        ["scenes/arcade_arcade_xiangqi.webp", 830, 131, 100, 93, 224],
+        ["scenes/arcade_arcade_blocks.webp", 96, 184, 96, 168, 352],
+        ["scenes/arcade_arcade_mines.webp", 256, 184, 96, 168, 352],
+        ["scenes/arcade_arcade_trophy.webp", 448, 219, 96, 133, 352],
+        ["scenes/arcade_arcade_blocks.webp", 352, 184, 96, 168, 352],
+        ["scenes/arcade_station-plant-a.webp", 62, 367, 38, 49, 416],
+        ["scenes/arcade_station-plant-a.webp", 542, 367, 38, 49, 416],
+        ["scenes/arcade_arcade_tickets.webp", 96, 483, 160, 125, 608],
+        ["scenes/arcade_arcade_vending.webp", 320, 499, 64, 109, 608],
+        ["scenes/arcade_arcade_bench.webp", 448, 517, 128, 91, 608],
+        ["scenes/arcade_arcade_snake.webp", 704, 476, 224, 164, 640],
+        ["scenes/arcade_station-plant-c.webp", 964.5, 642, 23, 30, 672],
+        ["scenes/arcade_station-token-lamp.webp", 62, 597, 67.5, 81, 672]
+      ],
+      "spots": {
+        "play": [[144, 374], [304, 374], [400, 374], [816, 662]],
+        "work": [[205, 541], [250, 541]],
+        "prizes": [[496, 368]],
+        "vending": [[376, 628]],
+        "sweep": [[330, 455], [470, 455]],
+        "stand": [[600, 640], [690, 690], [480, 640], [400, 625]]
+      },
+      "her": {},
+      "default": ["play", "back"],
+      "npcs": {"play": ["play", "play_back"]},
+      "npc_default": ["stand", "stand"],
+      "tasks": [
+        ["work", "stand", "stand"],
+        ["prizes", "back", "play_back"],
+        ["sweep", "sweep", "sweep"],
+        ["vending", "back", "play_back"]
+      ]
+    },
+    "onsen": {
+      "size": [960, 640],
+      "background": "scenes/onsen.webp",
+      "credit": "場景：Cabin World by VADS（CC BY 4.0），櫃台為 AI 生成｜角色：ZipZipPipe、上善無形（CC BY-NC-SA 4.0）",
+      "front": [
+        ["scenes/onsen_counter.webp", 405, 489, 150, 78.9, 567.9]
+      ],
+      "spots": {
+        "soak": [[400, 262], [250, 210], [520, 232], [330, 150]],
+        "shower": [[870, 130]],
+        "work": [[490, 522]],
+        "towels": [[436, 512], [528, 512]],
+        "sweep": [[262, 566], [700, 566]],
+        "stand": [[215, 572], [745, 572], [110, 560], [850, 560]]
+      },
+      "her": {"soak": ["soak", "soak"], "shower": ["shower", "yukata"]},
+      "default": ["soak", "soak"],
+      "npcs": {"soak": ["soak", "soak"], "rest": ["stand", "yukata_stand"]},
+      "npc_default": ["stand", "yukata_stand"],
+      "tasks": [
+        ["work", "stand", "yukata_stand"],
+        ["towels", "back", "play_back"],
+        ["sweep", "sweep", "sweep"]
+      ]
+    },
+    "restaurant": {
+      "size": [960, 640],
+      "background": "scenes/restaurant.webp",
+      "front": [
+        ["scenes/restaurant_hood-a.webp", 256.0, 96, 64, 32, 128],
+        ["scenes/restaurant_hood-a.webp", 352.0, 96, 64, 32, 128],
+        ["scenes/restaurant_rice-cooker.webp", 160.0, 128, 32, 32, 160],
+        ["scenes/restaurant_seasoning.webp", 192.0, 128, 32, 32, 160],
+        ["scenes/restaurant_sink.webp", 64.0, 116, 64, 76, 192],
+        ["scenes/restaurant_prep.webp", 128.0, 134, 64, 58, 192],
+        ["scenes/restaurant_stove-a.webp", 248.0, 112, 80, 80, 192],
+        ["scenes/restaurant_stove-a.webp", 344.0, 112, 80, 80, 192],
+        ["scenes/restaurant_fridge.webp", 514.0, 92, 60, 100, 192],
+        ["scenes/restaurant_crockery.webp", 608.0, 112, 64, 80, 192],
+        ["scenes/restaurant_order.webp", 736.0, 108, 160, 84, 192],
+        ["scenes/restaurant_oven.webp", 64.0, 192, 64, 64, 256],
+        ["scenes/restaurant_fryer.webp", 156.0, 196, 40, 60, 256],
+        ["scenes/restaurant_sushi-prep.webp", 352.0, 198, 64, 58, 256],
+        ["scenes/restaurant_pickup.webp", 512.0, 192, 96, 64, 256],
+        ["scenes/restaurant_fixed-front-wall-0.webp", 56, 246, 160, 104, 350],
+        ["scenes/restaurant_fixed-front-wall-1.webp", 312, 246, 336, 104, 350],
+        ["scenes/restaurant_fixed-front-wall-2.webp", 744, 246, 160, 104, 350],
+        ["scenes/restaurant_return.webp", 64.0, 320, 64, 64, 384],
+        ["scenes/restaurant_water.webp", 800.0, 320, 96, 64, 384],
+        ["scenes/restaurant_menu.webp", 733.0, 320, 38, 64, 384],
+        ["scenes/restaurant_seat-a1.webp", 156.0, 352, 40, 64, 395],
+        ["scenes/restaurant_seat-a1.webp", 444.0, 352, 40, 64, 395],
+        ["scenes/restaurant_seat-a2.webp", 252.0, 384, 40, 64, 427],
+        ["scenes/restaurant_seat-c3.webp", 380.0, 384, 40, 64, 427],
+        ["scenes/restaurant_seat-a2.webp", 540.0, 384, 40, 64, 427],
+        ["scenes/restaurant_seat-a1.webp", 764.0, 384, 40, 64, 427],
+        ["scenes/restaurant_table-a.webp", 128.0, 392, 128, 88, 480],
+        ["scenes/restaurant_table-c.webp", 416.0, 392, 128, 88, 480],
+        ["scenes/restaurant_seat-a1.webp", 156.0, 448, 40, 64, 491],
+        ["scenes/restaurant_seat-c2.webp", 444.0, 448, 40, 64, 491],
+        ["scenes/restaurant_table-a.webp", 736.0, 424, 128, 88, 512],
+        ["scenes/restaurant_seat-a2.webp", 252.0, 480, 40, 64, 523],
+        ["scenes/restaurant_seat-c2.webp", 764.0, 480, 40, 64, 523],
+        ["scenes/restaurant_table-b.webp", 128.0, 472, 128, 72, 544]
+      ],
+      "spots": {
+        "eat": [[176, 392, 400], [464, 392, 400], [784, 424, 430], [176, 488, 495]],
+        "work": [[300, 205]],
+        "counter": [[790, 150]],
+        "stand": [[330, 470], [620, 470], [690, 520], [450, 575]]
+      },
+      "her": {"meal": ["eat", "eat"]},
+      "default": ["stand", "stand"],
+      "npcs": {"eat": ["eat", "sit_eat"], "dinner": ["eat", "sit_eat"]},
+      "npc_default": ["stand", "stand"]
+    },
+    "home_gpt": {
+      "size": [960, 640],
+      "background": "scenes/home_gpt.webp",
+      "credit": "場景：AI 生成｜角色：ZipZipPipe、上善無形（CC BY-NC-SA 4.0）",
+      "host": "gpt",
+      "bed": [843, 157, 177],
+      "front": [],
+      "spots": {
+        "guest": [[81, 412, 420], [256, 412, 420]],
+        "read": [[741, 431, 440]],
+        "chores": [[294, 269]],
+        "stand": [[437, 500], [562, 487], [375, 350], [650, 380]]
+      },
+      "her": {"visit": ["guest", "tea"]},
+      "default": ["stand", "stand"],
+      "npcs": {"visit": ["guest", "sit_tea"], "dinner": ["guest", "sit_eat"], "read": ["read", "sit_read"], "rest": ["read", "sit_read"], "chores": ["chores", "stand"], "eat": ["guest", "sit_eat"]},
+      "npc_default": ["stand", "stand"]
+    },
+    "home_gemini": {
+      "size": [960, 640],
+      "background": "scenes/home_gemini.webp",
+      "credit": "場景：AI 生成｜角色：ZipZipPipe、上善無形（CC BY-NC-SA 4.0）",
+      "host": "gemini",
+      "bed": [843, 127, 143],
+      "front": [],
+      "spots": {
+        "guest": [[134, 375, 385], [262, 375, 385]],
+        "read": [[790, 450, 460], [612, 287, 295]],
+        "chores": [[156, 281]],
+        "stand": [[475, 487], [350, 512], [625, 437], [450, 330]]
+      },
+      "her": {"visit": ["guest", "tea"]},
+      "default": ["stand", "stand"],
+      "npcs": {"visit": ["guest", "sit_tea"], "dinner": ["guest", "sit_eat"], "read": ["read", "sit_read"], "rest": ["read", "sit_read"], "chores": ["chores", "stand"], "eat": ["guest", "sit_eat"]},
+      "npc_default": ["stand", "stand"]
+    },
+    "home_claude": {
+      "size": [960, 640],
+      "background": "scenes/home_claude.webp",
+      "credit": "場景：AI 生成｜角色：ZipZipPipe、上善無形（CC BY-NC-SA 4.0）",
+      "host": "claude",
+      "bed": [807, 152, 177],
+      "front": [],
+      "spots": {
+        "guest": [[98, 394, 400], [282, 394, 400], [190, 462, 470]],
+        "read": [[800, 406, 415]],
+        "chores": [[181, 269]],
+        "stand": [[475, 487], [594, 437], [387, 350], [640, 330]]
+      },
+      "her": {"visit": ["guest", "tea"]},
+      "default": ["stand", "stand"],
+      "npcs": {"visit": ["guest", "sit_tea"], "dinner": ["guest", "sit_eat"], "read": ["read", "sit_read"], "rest": ["read", "sit_read"], "chores": ["chores", "stand"], "eat": ["guest", "sit_eat"]},
+      "npc_default": ["stand", "stand"]
+    }
+  }
+}

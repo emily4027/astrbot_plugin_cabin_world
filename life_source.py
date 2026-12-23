@@ -10,16 +10,16 @@
 
 import asyncio
 from dataclasses import dataclass, field
-from datetime import datetime
+from .local_time import local_time
 from hashlib import sha256
 import json
-import os
 from pathlib import Path
 import random
 import re
 
-from .economy import JOBS
+from .economy import JOBS, STALL
 from .public import ACTIVITIES
+from .home_place import HomePlace, write_json
 
 HOME = "xjhome"  # 小屋世界內部的「在家」地點代碼；來源給 home 一律換成這個
 TIME_RE = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
@@ -28,11 +28,16 @@ from astrbot.api import logger as log  # 插件市場規定只能從 astrbot.api
 
 # 排行程時允許的活動代碼：基本活動＋打工＋睡覺（家具專屬活動要看有沒有那件家具，交給別的來源）
 BASE_USES = {"idle", "nap", "meal", "fish", "feed_fish", "water_plant", "shower", "soak", "read_comic",
-             "practice_song", "diary", "walk", "swim", "watch_fish", "play_game", "garden_water"}
+             "practice_song", "diary", "walk", "swim", "watch_fish", "play_game", "garden_water", "watch_sea"}
+OUTDOORS = {"walk", "fish", "swim", "watch_sea", "garden_water", "job_fishing", STALL}
 PLAN_USES = BASE_USES | set(JOBS) | {"sleep"}
 OUT_PLACE = {"walk": "park", "fish": "park", "swim": "pool"}  # 其餘一律在家
 DEFAULT_POOL = ["idle", "read_comic", "practice_song", "diary", "watch_fish", "play_game", "walk",
-                "fish", "water_plant", "feed_fish", "job_shop", "job_arcade", "job_onsen"]
+                "fish", "water_plant", "feed_fish", "watch_sea", "job_shop", "job_arcade", "job_onsen", "job_stall"]
+SHIFT_STARTS = (540, 780, 900)  # 最早幾分開始上班：上午、午後、下午
+SEA = "xj_beach"  # 海灘：地點仍算在家，靠 object 分辨（見 town_runtime.locate）
+SEA_FISH_CHANCE = 30  # ％：釣魚的時段去海邊釣，其餘在公園碼頭
+STALL_CHANCE = 30  # ％：這天去海邊擺攤（一週最多幾次看 economy）
 MOODS = {"sleep": ["睡著"], "meal": ["滿足", "開心"], "idle": ["放空", "悠閒"], "nap": ["慵懶"],
          "fish": ["期待", "悠閒"], "walk": ["輕鬆", "開心"], "swim": ["清爽"], "shower": ["清爽"],
          "soak": ["放鬆"], "practice_song": ["投入", "開心"], "diary": ["平靜"], "read_comic": ["入迷", "開心"]}
@@ -62,11 +67,17 @@ def place_for(use):
     return OUT_PLACE.get(use, HOME)
 
 
-def make_item(start, end, use):
-    """start、end 是分鐘數（end 可為 1440）。"""
+def sea_fishing(day, clock):
+    """這天這個時間開始的釣魚是不是去海邊。只看日期與開始時間，不動排行程的抽籤。"""
+    return int.from_bytes(sha256(f"{day}|{clock}|fish_spot".encode()).digest()[:8], "big") % 100 < SEA_FISH_CHANCE
+
+
+def make_item(start, end, use, day=""):
+    """start、end 是分鐘數（end 可為 1440）。有給 day 時，釣魚有時改去海邊；沒給就在公園。"""
     job = JOBS.get(use)
-    return dict(start=clock_text(start), end=clock_text(end), use=use, place=place_for(use),
-                object=job[1] if job else "", label="睡覺" if use == "sleep" else ACTIVITIES.get(use, "在家發呆"))
+    sea = use == "watch_sea" or (use == "fish" and bool(day) and sea_fishing(day, clock_text(start)))
+    return dict(start=clock_text(start), end=clock_text(end), use=use, place=HOME if sea else place_for(use),
+                object=job[1] if job else SEA if sea else "", label="睡覺" if use == "sleep" else ACTIVITIES.get(use, "在家發呆"))
 
 
 def _awake_spans(wake, sleep):
@@ -80,26 +91,24 @@ def _clock_setting(value, default):
     return value if valid_clock(value) else default
 
 
-def builtin_plan(day, wake="07:30", sleep="23:30", pool=None, job_chance=50):
-    """內建行程：睡眠、三餐固定，其餘醒著的時間用種子亂數切段、挑活動。"""
-    wake_m = minutes(_clock_setting(wake, "07:30"))
-    sleep_m = minutes(_clock_setting(sleep, "23:30"))
-    if wake_m == sleep_m:
-        wake_m, sleep_m = 450, 1410
-    pool = [use for use in (pool or DEFAULT_POOL) if use in PLAN_USES and use != "sleep"] or ["idle"]
-    jobs = [use for use in pool if use in JOBS]
-    free_pool = [use for use in pool if use not in JOBS] or ["idle"]
-    rng = rng_for(day, "builtin")
-    awake, asleep = _awake_spans(wake_m, sleep_m)
+def day_blocks(rng, wake, sleep, pick, shifts=()):
+    """排一天，大肥魚的內建作息和鎮上鄰居共用。回傳依時間排好的 [(開始, 結束, 做什麼)]，單位分鐘。
+
+    睡覺（"sleep"）和三餐（"meal"）固定；shifts 是 [(最早幾分, 做什麼)]，每班 60～120 分鐘、20:00 前下班；
+    其餘醒著的時間切成 45～120 分鐘，每段問 pick(開始, 前一件事)。
+    """
+    awake, asleep = _awake_spans(wake, sleep)
     items = [(start, end, "sleep") for start, end in asleep if end > start]
-    meals = [(wake_m + 15, wake_m + 45), (720, 760), (1110, 1150)]
-    fixed = [(a, b) for a, b in meals if any(s <= a and b <= e for s, e in awake)]
+    meals = [(wake + 15, wake + 45), (720, 760), (1110, 1150)]
+    fixed = []
+    for a, b in meals:  # 起得晚時起床餐會撞到午餐、晚餐：只留先吃的那餐
+        if any(s <= a and b <= e for s, e in awake) and all(b <= lo or a >= hi for lo, hi in fixed):
+            fixed.append((a, b))
     items += [(a, b, "meal") for a, b in fixed]
-    job_left = bool(jobs) and rng.randrange(100) < job_chance
+    waiting = sorted(shifts, key=lambda row: row[0])
     for start, end in awake:
-        cursor, edges = start, sorted([(a, b) for a, b in fixed if start <= a and b <= end])
-        gaps = []
-        for a, b in edges:
+        cursor, gaps = start, []
+        for a, b in sorted(row for row in fixed if start <= row[0] and row[1] <= end):
             gaps.append((cursor, a))
             cursor = b
         gaps.append((cursor, end))
@@ -109,20 +118,46 @@ def builtin_plan(day, wake="07:30", sleep="23:30", pool=None, job_chance=50):
                 length = min(b - a, rng.randrange(45, 121, 15))
                 if b - a - length < 30:  # 剩的太短就併進這一段
                     length = b - a
-                if job_left and 540 <= a and a + 60 <= b and a + min(length, 120) <= 1200:
-                    use, length, job_left = rng.choice(jobs), min(max(length, 60), 120, b - a), False
+                if waiting and waiting[0][0] <= a and a + 60 <= min(b, 1200):
+                    use, length = waiting.pop(0)[1], min(max(length, 60), 120, b - a, 1200 - a)
+                    if 0 < b - a - length < 30:  # 下班後別留一小段空檔
+                        length = b - a if b - a <= 120 and b <= 1200 else max(60, b - a - 30)
                 else:
-                    use = rng.choice([u for u in free_pool if u != previous] or free_pool)
+                    use = pick(a, previous)
                 items.append((a, a + length, use))
                 previous = use
                 a += length
-    items.sort()
-    return dict(day=day, source="builtin", items=[make_item(*row) for row in items if row[1] > row[0]])
+            if b > a:
+                items.append((a, b, pick(a, previous)))
+    return sorted(row for row in items if row[1] > row[0])
+
+
+def builtin_plan(day, wake="07:30", sleep="23:30", pool=None, job_chance=50, shifts=1):
+    """內建行程。job_chance：今天有沒有打工（％）；shifts：有的話排幾班。擺攤另外算，不佔打工。"""
+    wake_m = minutes(_clock_setting(wake, "07:30"))
+    sleep_m = minutes(_clock_setting(sleep, "23:30"))
+    if wake_m == sleep_m:
+        wake_m, sleep_m = 450, 1410
+    pool = [use for use in (pool or DEFAULT_POOL) if use in PLAN_USES and use != "sleep"] or ["idle"]
+    jobs = [use for use in pool if use in JOBS and use != STALL]
+    free_pool = [use for use in pool if use not in JOBS] or ["idle"]
+    rng = rng_for(day, "builtin")
+    work = []
+    if jobs and rng.randrange(100) < job_chance:
+        work = [(start, rng.choice(jobs)) for start in rng.sample(SHIFT_STARTS, min(shifts, len(SHIFT_STARTS)))]
+    if STALL in pool and job_chance > 0 and rng.randrange(100) < STALL_CHANCE:
+        work.append((rng.choice(SHIFT_STARTS), STALL))
+
+    def pick(_start, previous):
+        return rng.choice([use for use in free_pool if use != previous] or free_pool)
+
+    return dict(day=day, source="builtin",
+                items=[make_item(*row, day) for row in day_blocks(rng, wake_m, sleep_m, pick, work)])
 
 
 def entry_at(plan, now):
     """行程裡涵蓋 now 的那一格；沒有回 None。"""
-    local = datetime.fromtimestamp(now)
+    local = local_time(now)
     if plan.get("day") != local.date().isoformat():
         return None
     current = local.hour * 60 + local.minute
@@ -178,7 +213,7 @@ def clean_plan(raw, day):
 def llm_prompt(day, wake, sleep, pool):
     uses = "、".join(f"{use}（{ACTIVITIES.get(use, '睡覺')}）" for use in sorted(PLAN_USES - {"sleep"}))
     return (f"請為一個住在小屋裡的角色排 {day} 一整天的行程。起床約 {wake}、睡覺約 {sleep}，睡覺時段用 sleep。"
-            f"可用活動代碼：{uses}、sleep。要有三餐（meal）、有休息，打工（job_ 開頭）一天最多一班、60～120 分鐘。"
+            f"可用活動代碼：{uses}、sleep。要有三餐（meal）、有休息，打工（job_ 開頭）一天最多一班、60～120 分鐘；job_stall 擺攤另外算。"
             f"只回傳 JSON 陣列，不要其他文字，每格格式 "
             f'{{"start":"HH:MM","end":"HH:MM","activity":"代碼"}}，時間 24 小時制、依序、不重疊，'
             f"最後一格可到 00:00 代表午夜。偏好的活動：{'、'.join(pool)}。")
@@ -204,18 +239,12 @@ def parse_llm_plan(text, day):
         start, end = minutes(row["start"]), minutes(row["end"]) or 1440
         if start < last or end <= start:
             raise ValueError("時間順序錯誤或重疊")
-        jobs += use in JOBS
+        jobs += use in JOBS and use != STALL
         last = end
         items.append((start, end, use))
     if jobs > 1:
         raise ValueError("打工超過一班")
-    return dict(day=day, source="llm", items=[make_item(*row) for row in items])
-
-
-def write_json(path, value):
-    tmp = path.with_name(path.name + f".{os.getpid()}.tmp")
-    tmp.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, path)
+    return dict(day=day, source="llm", items=[make_item(*row, day) for row in items])
 
 
 # ---- 整合 ------------------------------------------------------------------------
@@ -244,6 +273,7 @@ class LifeSourceHub:
 
     def __init__(self, cfg, directory, *, require=None, get_star=None, ask=None):
         self.cfg, self.directory = cfg, Path(directory)
+        self.home = HomePlace(cfg, self.directory)
         self._require, self._get_star, self._ask = require, get_star, ask
         self._handle = self._handle_id = None
         self._lock = asyncio.Lock()
@@ -251,6 +281,7 @@ class LifeSourceHub:
         self._warned = set()
         self._cache_plan = {}
         self.finish = lambda plan: plan  # main 接上：替內建／llm 行程補上澆花、餵魚、串門子（autolife.add_chores）
+        self.work = ("", 1, 0, True)  # main 接上：（哪一天, 排幾班, 想打工的程度 0～2, 能不能擺攤）
         self.last_path = ""
 
     # -- 小工具
@@ -279,53 +310,86 @@ class LifeSourceHub:
     # -- builtin
     def builtin_plan(self, day):
         wake, sleep, pool, chance = self._settings()
-        key = (day, wake, sleep, tuple(pool), chance)
+        shifts, eager, stall = self.work[1:] if self.work[0] == day else (1, 0, True)
+        if not stall:  # 這週擺滿了：不然會站在攤子前卻沒收入
+            pool = [use for use in pool if use != STALL] or ["idle"]
+        if chance and eager:  # 還有想買的東西：比平常更常去打工（設定填 0 就是不打工）
+            chance = 100 if eager > 1 else max(chance, 80)
+        key = (day, wake, sleep, tuple(pool), chance, shifts)
         if self._cache_plan.get("key") != key:
-            self._cache_plan = dict(key=key, plan=self.finish(builtin_plan(day, wake, sleep, pool, chance)))
+            self._cache_plan = dict(key=key, plan=self.finish(builtin_plan(day, wake, sleep, pool, chance, shifts)))
         return self._cache_plan["plan"]
 
     def from_builtin(self, now, plan=None, path="builtin"):
-        day = datetime.fromtimestamp(now).date().isoformat()
+        day = local_time(now).date().isoformat()
         plan = self.finish(plan) if plan else self.builtin_plan(day)
+        weather = self.home.weather(now)
+        if self.home.place:
+            row = entry_at(plan, now)
+            if (row and row["use"] in OUTDOORS and not row.get("festival")
+                    and self.home.indoors(day, row, weather)):
+                indoor = make_item(minutes(row["start"]), minutes(row["end"]), "read_comic")
+                plan = dict(plan, items=[indoor if item is row else item for item in plan["items"]])
         state = state_from_plan(plan, now)
+        if weather:
+            state["weather"] = weather
         # 給 world.tick 的行程：買賣決定由 main 每天醒來交給 autolife.decide，不走 world 的備援規則
         return LifeResult(snapshot_from_source(state), dict(plan, source="auto"), path,
                           state["mood"], state["note"])
+
+    def today_items(self, now):
+        """今天真正在用的行程（同步）：llm 模式讀存好的那份，沒有就內建作息。"""
+        day, plan = local_time(now).date().isoformat(), None
+        if str(self.cfg("life_source_mode", "builtin") or "builtin") == "llm":
+            plan = self._saved_llm(day)["plan"]
+        return (self.finish(plan) if plan else self.builtin_plan(day))["items"]
 
     def sync_snapshot(self, now):
         """同步版（公開房間用）：只有內建能同步算。"""
         return self.from_builtin(now)
 
     # -- llm
-    async def from_llm(self, now):
-        day = datetime.fromtimestamp(now).date().isoformat()
-        path = self.directory / "life_plan_llm.json"
+    def _saved_llm(self, day):
+        """今天存好的模型行程 {"plan", "attempts"}；檔案不見、壞掉、不是今天的，plan 都是 None（照內建作息過）。"""
         try:
-            saved = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            saved = {}
-        saved = saved if isinstance(saved, dict) and saved.get("day") == day else {}
-        plan = saved.get("plan")
+            saved = json.loads((self.directory / "life_plan_llm.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError, RecursionError):
+            saved = None
+        if not isinstance(saved, dict) or saved.get("day") != day:
+            return dict(plan=None, attempts=0)
+        plan, attempts = saved.get("plan"), saved.get("attempts")
+        rows = plan.get("items") if isinstance(plan, dict) and plan.get("day") == day else None
+        good = isinstance(rows, list) and rows and all(
+            isinstance(row, dict) and valid_clock(row.get("start")) and valid_clock(row.get("end"))
+            and all(isinstance(row.get(key), str) for key in ("use", "place", "object", "label")) for row in rows)
+        return dict(plan=plan if good else None, attempts=attempts if type(attempts) is int else 0)
+
+    async def from_llm(self, now):
+        day = local_time(now).date().isoformat()
+        path = self.directory / "life_plan_llm.json"
+        saved = self._saved_llm(day)
+        plan = saved["plan"]
         if not plan:
             provider = str(self.cfg("life_provider", "") or "")
-            if (not provider or self._ask is None or saved.get("attempts", 0) >= 2
+            if (not provider or self._ask is None or saved["attempts"] >= 2
                     or now - self._llm_tried < 600):
                 self._warn_once(f"llm-off:{day}", "llm 模式今天沒有可用行程（未設定模型、已失敗兩次或剛試過），退回內建作息")
                 return None
             async with self._lock:
-                try:  # 等鎖時別人可能已經排好：重讀一次，免得重複呼叫模型
-                    again = json.loads(path.read_text(encoding="utf-8"))
-                except (OSError, ValueError):
-                    again = {}
-                if isinstance(again, dict) and again.get("day") == day and again.get("plan"):
-                    return self.from_builtin(now, again["plan"], "llm")
+                again = self._saved_llm(day)["plan"]  # 等鎖時別人可能已經排好：重讀一次，免得重複呼叫模型
+                if again:
+                    return self.from_builtin(now, again, "llm")
                 if now - self._llm_tried < 600:
                     return None
                 self._llm_tried = now
                 wake, sleep, pool, _ = self._settings()
-                saved = dict(day=day, attempts=saved.get("attempts", 0) + 1, plan=None)
+                saved = dict(day=day, attempts=saved["attempts"] + 1, plan=None)
                 try:
-                    text = await self._ask(provider, llm_prompt(day, wake, sleep, pool))
+                    prompt = llm_prompt(day, wake, sleep, pool)
+                    weather = self.home.weather(now)
+                    if weather and "today_word" in weather:
+                        prompt += f"當地今天{weather['today_word']}，最高降雨機率 {weather['rain_prob_max']}%。"
+                    text = await self._ask(provider, prompt)
                     plan = parse_llm_plan(text, day)
                     saved["plan"] = plan
                 except Exception as exc:
@@ -369,7 +433,7 @@ class LifeSourceHub:
         if not plugin_id:
             self._warn_once("no-id", "life_source_mode=plugin 但沒填 life_source_plugin，生活狀態留空")
             return None
-        day = datetime.fromtimestamp(now).date().isoformat()
+        day = local_time(now).date().isoformat()
         try:
             ok, raw = await self._call("now", now)
             snap = snapshot_from_source(raw) if ok else None
